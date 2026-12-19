@@ -20,6 +20,20 @@ def test_max_audios_dia_por_defecto_es_1000(monkeypatch, tmp_path):
     assert config.max_audios_dia == 1000
 
 
+def test_audio_modo_por_defecto_es_guardar(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.delenv("AUDIO_MODO", raising=False)
+    config = cargar_config()
+    assert config.audio_modo == "guardar"
+
+
+def test_audio_modo_por_decidir_sigue_siendo_opcion_explicita(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.setenv("AUDIO_MODO", "POR_DECIDIR")
+    config = cargar_config()
+    assert config.audio_modo == "POR_DECIDIR"
+
+
 def test_max_gb_por_defecto_es_20(monkeypatch, tmp_path):
     _entorno_minimo(monkeypatch, tmp_path)
     config = cargar_config()

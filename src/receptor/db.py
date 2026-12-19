@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS aceptaciones (
     fecha_utc TEXT NOT NULL,
     version_texto TEXT NOT NULL,
     version_app TEXT NOT NULL,
-    revocada INTEGER NOT NULL DEFAULT 0
+    revocada INTEGER NOT NULL DEFAULT 0,
+    autoriza_audio INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS fotos (
@@ -66,11 +67,26 @@ def conectar(config: Config) -> sqlite3.Connection:
     return conexion
 
 
+def _columnas(conexion: sqlite3.Connection, tabla: str) -> set[str]:
+    return {fila[1] for fila in conexion.execute(f"PRAGMA table_info({tabla})")}
+
+
+def migrar(conexion: sqlite3.Connection) -> None:
+    """Add columns that older databases do not have. Existing rows stay valid."""
+    if "autoriza_audio" not in _columnas(conexion, "aceptaciones"):
+        # DEFAULT 0 keeps rows accepted before audio consent existed.
+        conexion.execute(
+            "ALTER TABLE aceptaciones ADD COLUMN autoriza_audio INTEGER NOT NULL DEFAULT 0"
+        )
+        conexion.commit()
+
+
 def inicializar(config: Config) -> sqlite3.Connection:
     preparar_directorios(config)
     conexion = conectar(config)
     conexion.executescript(ESQUEMA)
     conexion.commit()
+    migrar(conexion)
     return conexion
 
 

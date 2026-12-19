@@ -29,6 +29,18 @@ def _lista_ids(nombre: str) -> frozenset[int]:
     return frozenset(ids)
 
 
+def _lista_textos(nombre: str) -> tuple[str, ...]:
+    bruto = _texto(nombre)
+    if not bruto:
+        return ()
+    valores = []
+    for parte in bruto.split(","):
+        parte = parte.strip()
+        if parte:
+            valores.append(parte)
+    return tuple(valores)
+
+
 @dataclass(frozen=True)
 class Config:
     version: str
@@ -38,6 +50,7 @@ class Config:
     usuarios_permitidos: frozenset[int]
     retencion_fotos_dias: int
     limite_ip_por_minuto: int
+    proxies_de_confianza: tuple[str, ...]
     osm_api_base: str
     osm_oauth_base: str
     osm_oauth_client_id: str
@@ -88,6 +101,7 @@ def cargar_config() -> Config:
         usuarios_permitidos=_lista_ids("USUARIOS_PERMITIDOS"),
         retencion_fotos_dias=_entero("RETENCION_FOTOS_DIAS", 365),
         limite_ip_por_minuto=_entero("LIMITE_IP_POR_MINUTO", 60),
+        proxies_de_confianza=_lista_textos("PROXIES_DE_CONFIANZA"),
         osm_api_base=_texto("OSM_API_BASE", "https://api.openstreetmap.org").rstrip("/"),
         osm_oauth_base=_texto("OSM_OAUTH_BASE", "https://www.openstreetmap.org").rstrip("/"),
         osm_oauth_client_id=_texto("OSM_OAUTH_CLIENT_ID"),

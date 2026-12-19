@@ -52,6 +52,7 @@ Hay dos servicios que comparten el volumen `datos`: `web` y `retencion`. Un fall
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Vacía: cualquier usuario OSM autenticado. |
 | `RETENCION_FOTOS_DIAS` | Borrado por antigüedad. Provisional 365. POR_DECIDIR. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
+| `PROXIES_DE_CONFIANZA` | IPs o redes del proxy de confianza, separadas por coma. Solo si la petición llega desde una de ellas se toma la IP del cliente de `CF-Connecting-IP` o del último salto válido de `X-Forwarded-For`. Vacío: esas cabeceras se ignoran. |
 | `OSM_API_BASE` | API para validar el token. Por defecto `https://api.openstreetmap.org`. |
 | `OSM_OAUTH_BASE` | Base de OAuth. Por defecto `https://www.openstreetmap.org`. |
 | `OSM_OAUTH_CLIENT_ID` | App OAuth de coordinación. Vacío en el ejemplo. |

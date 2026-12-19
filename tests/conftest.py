@@ -66,6 +66,7 @@ def entorno(tmp_path, monkeypatch):
         usuarios_permitidos=frozenset(),
         retencion_fotos_dias=365,
         limite_ip_por_minuto=60,
+        proxies_de_confianza=(),
         osm_api_base=base,
         osm_oauth_base=base,
         osm_oauth_client_id="cliente-prueba",

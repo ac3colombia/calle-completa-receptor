@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
+
+log = logging.getLogger("receptor")
+
+# Replaced by RETENCION_MAXIMA_DIAS. Left in the environment they are ignored.
+_RETENCION_ANTIGUA = ("RETENCION_FOTOS_DIAS", "RETENCION_AUDIOS_DIAS")
 
 
 def _texto(nombre: str, defecto: str = "") -> str:
@@ -55,6 +61,15 @@ def _lista_textos(nombre: str) -> tuple[str, ...]:
     return tuple(valores)
 
 
+def _avisar_retencion_antigua() -> None:
+    presentes = [nombre for nombre in _RETENCION_ANTIGUA if _texto(nombre)]
+    if presentes:
+        log.warning(
+            "Ignoring obsolete retention variables %s; use RETENCION_MAXIMA_DIAS",
+            ",".join(presentes),
+        )
+
+
 @dataclass(frozen=True)
 class Config:
     version: str
@@ -67,8 +82,10 @@ class Config:
     max_gb: float
     usuarios_permitidos: frozenset[int]
     modo_abierto: bool
-    retencion_fotos_dias: int
-    retencion_audios_dias: int
+    dias_tras_procesado: int
+    retencion_maxima_dias: int
+    supresion_modo: str
+    dias_supresion: int
     limite_ip_por_minuto: int
     proxies_de_confianza: tuple[str, ...]
     osm_api_base: str
@@ -126,6 +143,17 @@ def cargar_config() -> Config:
     audio_modo = _texto("AUDIO_MODO", "POR_DECIDIR") or "POR_DECIDIR"
     if audio_modo not in {"POR_DECIDIR", "guardar", "solo_texto"}:
         raise RuntimeError("AUDIO_MODO debe ser POR_DECIDIR, guardar o solo_texto.")
+    _avisar_retencion_antigua()
+    supresion_modo = _texto("SUPRESION_MODO", "inmediata") or "inmediata"
+    if supresion_modo not in {"inmediata", "procesado"}:
+        raise RuntimeError("SUPRESION_MODO debe ser inmediata o procesado.")
+    dias_tras_procesado = _entero("DIAS_TRAS_PROCESADO", 30)
+    retencion_maxima_dias = _entero("RETENCION_MAXIMA_DIAS", 180)
+    dias_supresion = _entero("DIAS_SUPRESION", 30)
+    if dias_tras_procesado <= 0 or retencion_maxima_dias <= 0 or dias_supresion <= 0:
+        raise RuntimeError(
+            "DIAS_TRAS_PROCESADO, RETENCION_MAXIMA_DIAS y DIAS_SUPRESION deben ser mayores que cero."
+        )
     return Config(
         version=version,
         max_foto_kb=_entero("MAX_FOTO_KB", 600),
@@ -137,8 +165,10 @@ def cargar_config() -> Config:
         max_gb=max_gb,
         usuarios_permitidos=usuarios_permitidos,
         modo_abierto=modo_abierto,
-        retencion_fotos_dias=_entero("RETENCION_FOTOS_DIAS", 365),
-        retencion_audios_dias=_entero("RETENCION_AUDIOS_DIAS", 90),
+        dias_tras_procesado=dias_tras_procesado,
+        retencion_maxima_dias=retencion_maxima_dias,
+        supresion_modo=supresion_modo,
+        dias_supresion=dias_supresion,
         limite_ip_por_minuto=_entero("LIMITE_IP_POR_MINUTO", 60),
         proxies_de_confianza=_lista_textos("PROXIES_DE_CONFIANZA"),
         osm_api_base=_texto("OSM_API_BASE", "https://api.openstreetmap.org").rstrip("/"),

@@ -49,8 +49,10 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("MAX_AUDIOS_DIA", "100")
     monkeypatch.setenv("AUDIO_MODO", "guardar")
     monkeypatch.setenv("LIMITE_IP_POR_MINUTO", "60")
-    monkeypatch.setenv("RETENCION_FOTOS_DIAS", "365")
-    monkeypatch.setenv("RETENCION_AUDIOS_DIAS", "90")
+    monkeypatch.setenv("DIAS_TRAS_PROCESADO", "30")
+    monkeypatch.setenv("RETENCION_MAXIMA_DIAS", "180")
+    monkeypatch.setenv("SUPRESION_MODO", "inmediata")
+    monkeypatch.setenv("DIAS_SUPRESION", "30")
     monkeypatch.setenv("RUTA_DATOS", str(datos))
     monkeypatch.setenv("MODELOS_DIR", str(MODELOS))
     monkeypatch.setenv("OSM_API_BASE", base)
@@ -76,8 +78,10 @@ def entorno(tmp_path, monkeypatch):
         max_gb=1,
         usuarios_permitidos=frozenset(),
         modo_abierto=True,
-        retencion_fotos_dias=365,
-        retencion_audios_dias=90,
+        dias_tras_procesado=30,
+        retencion_maxima_dias=180,
+        supresion_modo="inmediata",
+        dias_supresion=30,
         limite_ip_por_minuto=60,
         proxies_de_confianza=(),
         osm_api_base=base,

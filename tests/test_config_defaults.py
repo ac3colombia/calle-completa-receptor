@@ -24,3 +24,28 @@ def test_max_gb_por_defecto_es_20(monkeypatch, tmp_path):
     _entorno_minimo(monkeypatch, tmp_path)
     config = cargar_config()
     assert config.max_gb == 20.0
+
+
+def test_plazos_de_procesado_por_defecto(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.delenv("DIAS_TRAS_PROCESADO", raising=False)
+    monkeypatch.delenv("RETENCION_MAXIMA_DIAS", raising=False)
+    monkeypatch.delenv("SUPRESION_MODO", raising=False)
+    monkeypatch.delenv("DIAS_SUPRESION", raising=False)
+    config = cargar_config()
+    assert config.dias_tras_procesado == 30
+    assert config.retencion_maxima_dias == 180
+    assert config.supresion_modo == "inmediata"
+    assert config.dias_supresion == 30
+
+
+def test_variables_de_retencion_antiguas_se_ignoran_con_aviso(monkeypatch, tmp_path, caplog):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.setenv("RETENCION_FOTOS_DIAS", "365")
+    monkeypatch.setenv("RETENCION_AUDIOS_DIAS", "90")
+    monkeypatch.delenv("RETENCION_MAXIMA_DIAS", raising=False)
+    caplog.set_level("WARNING")
+    config = cargar_config()
+    assert config.retencion_maxima_dias == 180
+    assert "RETENCION_FOTOS_DIAS" in caplog.text
+    assert "RETENCION_AUDIOS_DIAS" in caplog.text

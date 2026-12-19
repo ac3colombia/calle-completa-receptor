@@ -117,6 +117,15 @@ El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no c
 
 Los hashes están en `modelos/manifiesto.json`. Los avisos de licencia están en `licencias/`.
 
+Para medir el difuminado sobre fotos locales, sin red y sin modificar los originales:
+
+```bash
+python herramientas/probar_difuminado.py procesar --entrada /ruta/fotos --salida /ruta/resultado
+python herramientas/probar_difuminado.py resumen --salida /ruta/resultado --anotaciones /ruta/anotaciones.csv
+```
+
+Las carpetas de entrada y de salida deben estar fuera del repositorio. Los modelos tienen que estar ya descargados (`MODELOS_DIR`).
+
 Límites conocidos:
 
 - Una foto sin caras ni placas puede guardarse con cero regiones si el detector terminó sin error.

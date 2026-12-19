@@ -159,3 +159,50 @@ async def subir_foto(
         )
     finally:
         _borrar_arbol(trabajo)
+
+
+def borrar_fotos_de_usuario(conexion, osm_id: int) -> int:
+    filas = conexion.execute("SELECT id, ruta FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
+    for fila in filas:
+        _borrar_arbol(fila["ruta"])
+    conexion.execute("DELETE FROM fotos WHERE osm_id = ?", (osm_id,))
+    conexion.commit()
+    return len(filas)
+
+
+def revocar_aceptaciones(conexion, osm_id: int) -> None:
+    conexion.execute("UPDATE aceptaciones SET revocada = 1 WHERE osm_id = ?", (osm_id,))
+    conexion.commit()
+
+
+@router.delete("/v1/fotos/{foto_id}")
+def borrar_foto(
+    foto_id: int,
+    request: Request,
+    identidad: Identidad = Depends(resolver_identidad),
+) -> dict:
+    conexion = request.app.state.db
+    fila = conexion.execute(
+        "SELECT id, osm_id, ruta FROM fotos WHERE id = ?",
+        (foto_id,),
+    ).fetchone()
+    # Another user's photo is reported as missing so foreign ids are not revealed.
+    if fila is None or int(fila["osm_id"]) != identidad.osm_id:
+        raise HTTPException(status_code=404, detail="No se encontró esa foto.")
+    _borrar_arbol(fila["ruta"])
+    conexion.execute("DELETE FROM fotos WHERE id = ?", (foto_id,))
+    conexion.commit()
+    log.info("photo_deleted id=%s", foto_id)
+    return {"borrada": True, "id": foto_id}
+
+
+@router.delete("/v1/mis-datos")
+def borrar_mis_datos(
+    request: Request,
+    identidad: Identidad = Depends(resolver_identidad),
+) -> dict:
+    conexion = request.app.state.db
+    borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)
+    revocar_aceptaciones(conexion, identidad.osm_id)
+    log.info("user_data_deleted photos=%s", borradas)
+    return {"fotos_borradas": borradas, "aceptaciones_revocadas": True}

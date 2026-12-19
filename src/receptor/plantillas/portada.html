@@ -18,18 +18,19 @@
 
   <h2>Qué hace con las fotos</h2>
   <p>Antes de guardar, difumina caras y placas. Borra el original. Quita los metadatos del archivo. El difuminado es automático y puede fallar. Las personas coordinadoras revisan las fotos y borran las que no deban conservarse.</p>
+  <p>AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Este servidor no hace ese envío.</p>
 
   <h2>Cuánto tiempo se guarda</h2>
-  <p>Lo que nadie procesa se borra a los {{ retencion_maxima_dias }} días desde que se guardó. Lo que una persona coordinadora marca como procesado se borra a los {{ dias_tras_procesado }} días desde esa marca. Si el difuminado de una foto quedó mal, la imagen se borra en el acto. {% if supresion_modo == "procesado" %}Si una persona pide borrar sus datos, esos datos dejan de verse al momento y se borran a los {{ dias_supresion }} días.{% else %}Si una persona pide borrar sus datos, se borran al momento.{% endif %} Son plazos provisionales.</p>
+  <p>Las fotos que no se usan se borran de este servidor a los {{ retencion_maxima_dias }} días. Las notas de voz que nadie procesa también se borran a los {{ retencion_maxima_dias }} días. Lo que una persona coordinadora marca como procesado se borra a los {{ dias_tras_procesado }} días desde esa marca. Si el difuminado de una foto quedó mal, la imagen se borra en el acto. {% if supresion_modo == "procesado" %}Si una persona pide borrar sus datos, esos datos dejan de verse al momento y se borran a los {{ dias_supresion }} días.{% else %}Si una persona pide borrar sus datos, se borran al momento.{% endif %} El plazo de {{ dias_tras_procesado }} días para lo procesado sigue siendo provisional.</p>
 
   <h2>Qué no hace</h2>
-  <p>No edita OpenStreetMap. No publica las fotos. No guarda la clave de acceso de OpenStreetMap de nadie. No vende ni comparte los datos.</p>
+  <p>No edita OpenStreetMap. Este servidor no publica las fotos y no las envía a Mapillary, Panoramax ni Wikimedia Commons. No guarda la clave de acceso de OpenStreetMap de nadie. No vende los datos.</p>
 
   <h2>Quién puede ver lo guardado</h2>
   <p>Solo las personas coordinadoras autorizadas por AC3, al entrar con OpenStreetMap. Cada consulta queda registrada.</p>
 
   <h2>Derechos</h2>
-  <p>Las personas pueden pedir el borrado de sus fotos, notas de voz y aceptación, desde la aplicación o escribiendo a contacto@ac3.org.co.</p>
+  <p>Quien quiera que se borren sus fotos puede escribir a contacto@ac3.org.co. Se llevará a cabo el proceso correspondiente. Ese correo cubre las solicitudes de borrado de fotos. Las personas también pueden pedir el borrado de sus fotos, notas de voz y aceptación desde la aplicación.</p>
 
   <h2>Enlaces</h2>
   <p><a href="https://www.ac3.org.co/quienes-somos/tratamiento-de-datos-personales/">Política de tratamiento de datos personales</a></p>

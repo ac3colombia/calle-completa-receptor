@@ -1,6 +1,8 @@
 # Privacidad de calle-completa-receptor
 
-Este aviso describe qué hace el servicio hoy. El texto legal definitivo de la aceptación, el responsable del tratamiento y el canal para ejercer derechos siguen POR_DECIDIR. No sustituye ese texto.
+Este aviso describe qué hace el servicio hoy. El texto legal definitivo de la aceptación, el aviso de la Ley 1581 y el responsable del tratamiento siguen POR_DECIDIR. No sustituye ese texto.
+
+El texto de aceptación que muestra la aplicación Calle Completa no está en este repositorio. El servicio solo conoce la versión vigente en `TEXTO_ACEPTACION_VERSION`.
 
 ## Qué se guarda
 
@@ -23,7 +25,7 @@ Cuando se acepta una foto, el servicio guarda solo el JPEG ya difuminado y, en l
 - fecha de guardado
 - estado pendiente o procesado: `procesado_en`, `procesado_por` y `motivo_procesado`
 - si el coordinador respondió que el difuminado quedó bien (`difuminado_ok`)
-- `publicada_en`, un texto corto que solo se registra. Este servidor no publica nada.
+- `publicada_en`, un texto corto que solo se registra. Este servidor no publica las fotos y no las envía a ningún repositorio externo.
 
 Cuando se acepta una nota de voz, el servicio guarda en la base el id, el id y el nombre de usuario OSM, latitud, longitud, fecha, tipo e id de objeto OSM si vinieron, formato, duración, fecha de guardado y el mismo estado pendiente o procesado. Según `AUDIO_MODO`:
 
@@ -54,11 +56,13 @@ La caché de identidad vive solo en memoria, 10 minutos, con el hash del token. 
 
 Las fotos difuminadas y las notas de voz sirven para revisar el trabajo de campo de Calle Completa. Si un coordinador lo pide, el ZIP de JOSM lleva las fotos y, en `audios.txt`, el texto de cada nota. No lleva los archivos de audio. La aceptación deja constancia de que la persona autorizó el guardado de fotos. El audio pide además `autoriza_audio`.
 
+AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Este servidor no hace ese envío.
+
 ## Cuánto tiempo
 
-Lo que nadie procesa se borra a los `RETENCION_MAXIMA_DIAS` días desde que se guardó. El valor provisional es 180, igual para fotos y audios. Ese plazo sigue POR_DECIDIR.
+Las fotos que no se usan se borran de este servidor a los 180 días. El servicio trata como no usadas las fotos y las notas de voz que nadie procesa: se borran a los `RETENCION_MAXIMA_DIAS` días desde que se guardaron. Hoy ese valor es 180.
 
-Lo marcado como procesado se borra a los `DIAS_TRAS_PROCESADO` días desde la marca. El valor provisional es 30. Se borra el archivo, la fila y, en los audios, el texto.
+Lo marcado como procesado se borra a los `DIAS_TRAS_PROCESADO` días desde la marca. Hoy ese valor es 30. No es el mismo plazo que el de las fotos no usadas. Se borra el archivo, la fila y, en los audios, el texto.
 
 Si el coordinador indica que el difuminado no quedó bien, la imagen se borra en el acto. Una foto con una cara o una placa visible no espera 30 días. La fila queda procesada, sin imagen, hasta el plazo de lo procesado.
 
@@ -82,7 +86,9 @@ La lista inicial de coordinadores sigue POR_DECIDIR.
 
 La persona autenticada puede usar `DELETE /v1/mis-datos`. Después no puede subir fotos ni audios hasta registrar otra vez una aceptación vigente y no revocada.
 
-Un coordinador puede marcar como procesado todo lo de un usuario con motivo `solicitud_titular`, para atender una solicitud. En Colombia, la Ley 1581 de 2012 reconoce derechos de consulta y reclamo sobre datos personales. El canal concreto para ejercerlos, el responsable del tratamiento y el texto de la aceptación siguen POR_DECIDIR.
+Quien quiera que se borren sus fotos puede escribir a contacto@ac3.org.co. Se llevará a cabo el proceso correspondiente. Ese correo cubre las solicitudes de borrado de fotos guardadas en este servidor. Pedir el borrado por correo es adicional a `DELETE /v1/mis-datos`.
+
+Un coordinador puede marcar como procesado todo lo de un usuario con motivo `solicitud_titular`, para atender una solicitud. En Colombia, la Ley 1581 de 2012 reconoce derechos de consulta y reclamo sobre datos personales. El responsable del tratamiento y el texto de la aceptación siguen POR_DECIDIR.
 
 ## Difuminado
 
@@ -97,13 +103,12 @@ El audio puede contener la voz de la persona y de quien esté cerca. Por eso pid
 ## Puntos que siguen POR_DECIDIR
 
 - Plazo definitivo de `DIAS_TRAS_PROCESADO`. Hoy el valor provisional es 30.
-- Plazo definitivo de `RETENCION_MAXIMA_DIAS`. Hoy el valor provisional es 180.
 - Plazo definitivo de `DIAS_SUPRESION` y modo definitivo de `SUPRESION_MODO`. Hoy el modo por defecto es `inmediata` y el plazo provisional es 30.
 - Valor definitivo de `AUDIO_MODO` si más adelante se elige `solo_texto` o `POR_DECIDIR`. Hoy el valor por defecto es `guardar`.
 - Topes definitivos de `MAX_AUDIO_KB`, `MAX_AUDIO_SEGUNDOS` y `MAX_AUDIOS_DIA`. Hoy los provisionales son 500, 60 y 1000.
 - Valor definitivo de `MAX_GB`. Hoy el valor por defecto es 20.
 - Número definitivo del límite por IP. Hoy el valor provisional es 60 peticiones por minuto.
-- Texto legal de la aceptación, aviso de la Ley 1581, responsable del tratamiento y canal de derechos.
+- Texto legal de la aceptación, aviso de la Ley 1581 y responsable del tratamiento.
 - Lista inicial de `COORDINADORES`.
 - Registro de la aplicación OAuth de coordinación, URL pública y URI de retorno.
 - Destino del respaldo y dónde se custodia `RESPALDO_CLAVE`. El cifrado del respaldo usa age.

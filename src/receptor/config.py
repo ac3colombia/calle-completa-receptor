@@ -140,7 +140,7 @@ def cargar_config() -> Config:
         )
     ruta_datos = _texto("RUTA_DATOS", "/datos")
     modelos_dir = _texto("MODELOS_DIR", "/modelos")
-    audio_modo = _texto("AUDIO_MODO", "POR_DECIDIR") or "POR_DECIDIR"
+    audio_modo = _texto("AUDIO_MODO", "guardar") or "guardar"
     if audio_modo not in {"POR_DECIDIR", "guardar", "solo_texto"}:
         raise RuntimeError("AUDIO_MODO debe ser POR_DECIDIR, guardar o solo_texto.")
     _avisar_retencion_antigua()

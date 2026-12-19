@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import subprocess
+import tarfile
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -147,3 +149,102 @@ def test_respaldo_rota_copias_antiguas(entorno, tmp_path):
     assert not viejos[0].exists()
     assert not viejos[1].exists()
     assert any(ruta.name not in {viejo.name for viejo in viejos} for ruta in restantes)
+
+
+def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
+    from receptor.db import inicializar
+
+    datos = Path(entorno["config"].ruta_datos)
+    conexion = inicializar(entorno["config"])
+    conexion.execute(
+        """
+        INSERT INTO aceptaciones (
+            osm_id, osm_usuario, fecha_utc, version_texto, version_app, revocada, autoriza_audio
+        ) VALUES (101, 'usuario-uno', '2026-12-19T12:00:00Z', 'borrador-por-decidir', '1.0', 0, 1)
+        """
+    )
+    foto = datos / "fotos" / "foto-respaldo.jpg"
+    audio = datos / "audios" / "audio-respaldo.ogg"
+    foto.write_bytes(b"foto-no-debe-entrar")
+    audio.write_bytes(b"audio-no-debe-entrar")
+    conexion.execute(
+        """
+        INSERT INTO fotos (
+            osm_id, osm_usuario, ruta, lat, lon, fecha, tipo_pregunta, tipo_objeto,
+            id_objeto, respuesta, regiones_difuminadas, guardado_en
+        ) VALUES (101, 'usuario-uno', ?, 4.65, -74.06, '2026-12-18', 'superficie', 'way',
+                  '123', 'pavimento', 1, '2026-12-19T12:00:00Z')
+        """,
+        (str(foto),),
+    )
+    conexion.execute(
+        """
+        INSERT INTO audios (
+            osm_id, osm_usuario, ruta, texto, lat, lon, fecha, formato, duracion_segundos, guardado_en
+        ) VALUES (101, 'usuario-uno', ?, 'texto de la nota', 4.65, -74.06, '2026-12-18',
+                  'ogg', 1.0, '2026-12-19T12:00:00Z')
+        """,
+        (str(audio),),
+    )
+    conexion.commit()
+    conexion.close()
+
+    destino = tmp_path / "respaldos"
+    destino.mkdir()
+    clave = subprocess.run(["age-keygen"], check=True, capture_output=True, text=True)
+    identidad = [linea for linea in clave.stdout.splitlines() if linea.startswith("AGE-SECRET-KEY-")][0]
+    entorno_proc = os.environ.copy()
+    entorno_proc.update(
+        {
+            "RUTA_DATOS": str(datos),
+            "RESPALDO_DESTINO": str(destino),
+            "RESPALDO_CLAVE": identidad,
+        }
+    )
+    resultado = subprocess.run(
+        ["sh", str(RAIZ / "scripts" / "respaldo.sh")],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=entorno_proc,
+    )
+    assert resultado.returncode == 0, resultado.stderr
+    archivos = list(destino.glob("respaldo-*.tar.age"))
+    assert len(archivos) == 1
+    tar_claro = tmp_path / "respaldo.tar"
+    identidad_archivo = tmp_path / "identidad.txt"
+    identidad_archivo.write_text(identidad + "\n", encoding="utf-8")
+    subprocess.run(
+        ["age", "--decrypt", "-i", str(identidad_archivo), "-o", str(tar_claro), str(archivos[0])],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    extraido = tmp_path / "extraido"
+    extraido.mkdir()
+    with tarfile.open(tar_claro) as archivo:
+        nombres = archivo.getnames()
+        archivo.extractall(extraido, filter="data")
+    assert not any("foto" in nombre or "audio" in nombre for nombre in nombres)
+    assert not (extraido / "fotos").exists()
+    assert not (extraido / "audios").exists()
+    assert not list(extraido.rglob("*.jpg"))
+    assert not list(extraido.rglob("*.ogg"))
+    copia = extraido / "receptor.sqlite"
+    assert copia.is_file()
+    respaldo = sqlite3.connect(copia)
+    tablas = {fila[0] for fila in respaldo.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "aceptaciones" in tablas
+    assert "fotos" not in tablas
+    assert "audios" not in tablas
+    assert "auditoria" not in tablas
+    fila = respaldo.execute("SELECT osm_id, osm_usuario, autoriza_audio FROM aceptaciones").fetchone()
+    respaldo.close()
+    assert fila == (101, "usuario-uno", 1)
+    crudo = copia.read_bytes()
+    assert b"foto-respaldo.jpg" not in crudo
+    assert b"audio-respaldo.ogg" not in crudo
+    assert b"texto de la nota" not in crudo
+    assert foto.is_file()
+    assert audio.is_file()
+

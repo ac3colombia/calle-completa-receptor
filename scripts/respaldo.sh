@@ -1,6 +1,6 @@
 #!/bin/sh
-# Encrypted backup of the SQLite database, blurred photos, and stored voice notes.
-# Reads RESPALDO_CLAVE from the environment. Does not copy quarantine.
+# Encrypted backup of acceptance rows only.
+# Reads RESPALDO_CLAVE from the environment. Does not copy photos, audios, or quarantine.
 # The key is not passed as a visible age argument when it is an identity.
 set -eu
 
@@ -22,16 +22,25 @@ marca=$(date -u +%Y%m%dT%H%M%SZ)
 trabajo=$(mktemp -d)
 trap 'rm -rf "$trabajo"' EXIT
 
-mkdir -p "$trabajo/copia/fotos"
-mkdir -p "$trabajo/copia/audios"
+mkdir -p "$trabajo/copia"
 if [ -f "$RUTA_DATOS/receptor.sqlite" ]; then
-  cp "$RUTA_DATOS/receptor.sqlite" "$trabajo/copia/receptor.sqlite"
-fi
-if [ -d "$RUTA_DATOS/fotos" ]; then
-  cp -a "$RUTA_DATOS/fotos/." "$trabajo/copia/fotos/"
-fi
-if [ -d "$RUTA_DATOS/audios" ]; then
-  cp -a "$RUTA_DATOS/audios/." "$trabajo/copia/audios/"
+  # Copy a consistent snapshot, then keep only the acceptances table.
+  python3 - "$RUTA_DATOS/receptor.sqlite" "$trabajo/copia/receptor.sqlite" <<'PY'
+import sqlite3
+import sys
+
+origen, destino = sys.argv[1], sys.argv[2]
+fuente = sqlite3.connect(origen)
+copia = sqlite3.connect(destino)
+fuente.backup(copia)
+fuente.close()
+for tabla in ("fotos", "audios", "auditoria"):
+    copia.execute(f"DROP TABLE IF EXISTS {tabla}")
+copia.commit()
+# VACUUM drops leftover pages from tables that are not part of the backup.
+copia.execute("VACUUM")
+copia.close()
+PY
 fi
 
 tar -C "$trabajo/copia" -cf "$trabajo/respaldo.tar" .
@@ -83,6 +92,6 @@ echo "Respaldo escrito."
 # Restore, without printing the key:
 # 1. age --decrypt -i identidad.txt -o respaldo.tar respaldo-....tar.age
 # 2. Stop the web and retention services.
-# 3. Replace RUTA_DATOS/receptor.sqlite, RUTA_DATOS/fotos and RUTA_DATOS/audios with the archive contents.
+# 3. Restore only the aceptaciones table from receptor.sqlite in the archive. Photos and audios are not in the backup.
 # 4. Start the services.
 # 5. Check GET /salud.

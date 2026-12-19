@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from receptor.config import cargar_config
 from receptor.main import crear_app
 from tests.conftest import aceptar, aceptar_audio, auth, jpeg_minimo
 
@@ -120,6 +121,51 @@ def test_audio_modo_por_decidir_rechaza(entorno, tmp_path):
         detalle = respuesta.json()["detail"]
         assert "POR_DECIDIR" in detalle
         assert list(Path(config.ruta_audios).glob("*")) == []
+
+
+def test_audio_modo_omitido_guarda_audio_y_transcripcion(entorno, tmp_path, monkeypatch):
+    monkeypatch.delenv("AUDIO_MODO", raising=False)
+    config = cargar_config()
+    assert config.audio_modo == "guardar"
+    monkeypatch.setattr("receptor.audios.transcribir", lambda _ruta: "anden angosto")
+    app = crear_app(config)
+    with TestClient(app) as cliente:
+        aceptar_audio(cliente)
+        respuesta = subir_audio(cliente, tmp_path=tmp_path)
+        assert respuesta.status_code == 200, respuesta.text
+        assert respuesta.json()["modo"] == "guardar"
+        assert respuesta.json()["texto"] == "anden angosto"
+        conexion = sqlite3.connect(config.ruta_sqlite)
+        conexion.row_factory = sqlite3.Row
+        fila = conexion.execute("SELECT ruta, texto FROM audios").fetchone()
+        conexion.close()
+        assert Path(fila["ruta"]).is_file()
+        assert fila["texto"] == "anden angosto"
+
+
+def test_audio_modo_omitido_si_falla_transcripcion_deja_texto_vacio(entorno, tmp_path, monkeypatch):
+    from receptor.transcribir import ErrorTranscripcion
+
+    monkeypatch.delenv("AUDIO_MODO", raising=False)
+    config = cargar_config()
+
+    def falla(_ruta):
+        raise ErrorTranscripcion("fallo de prueba")
+
+    monkeypatch.setattr("receptor.audios.transcribir", falla)
+    app = crear_app(config)
+    with TestClient(app) as cliente:
+        aceptar_audio(cliente)
+        respuesta = subir_audio(cliente, tmp_path=tmp_path)
+        assert respuesta.status_code == 200, respuesta.text
+        assert respuesta.json()["texto"] == ""
+        conexion = sqlite3.connect(config.ruta_sqlite)
+        conexion.row_factory = sqlite3.Row
+        fila = conexion.execute("SELECT ruta, texto FROM audios").fetchone()
+        conexion.close()
+        assert Path(fila["ruta"]).is_file()
+        assert fila["texto"] == ""
+        assert list(Path(config.ruta_cuarentena).glob("**/*")) == []
 
 
 def test_audio_ogg_y_mp4_se_guardan_sin_cuarentena(cliente, tmp_path):

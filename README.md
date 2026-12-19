@@ -75,7 +75,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 
 `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales.
 
-Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. El servidor consulta `GET {OSM_API_BASE}/api/0.6/user/details.json` con ese token y el User-Agent indicado. Guarda en memoria el hash del token, el id y el nombre de usuario durante 10 minutos. No guarda el token. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
+Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
 
 - `POST /v1/aceptaciones` con `{version_texto, version_app}`. Guarda id OSM, nombre de usuario, fecha UTC y ambas versiones. Un usuario puede tener varias aceptaciones. Si `version_texto` no es la vigente, se rechaza.
 - `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente.

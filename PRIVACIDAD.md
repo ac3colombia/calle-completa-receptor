@@ -23,9 +23,13 @@ Cuando se acepta una foto, el servicio guarda solo el JPEG ya difuminado y, en l
 
 La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario.
 
+## Token de OpenStreetMap
+
+La app Calle Completa envía al servidor el token de OpenStreetMap de la persona. Ese token puede editar datos en OpenStreetMap. El servidor solo lo usa para consultar la identidad: el id numérico y el nombre de usuario. No lo guarda y no lo registra en los logs. Tampoco escribe en OpenStreetMap.
+
 ## Qué no se guarda
 
-- El token de OpenStreetMap no se escribe en disco, ni en la base, ni en los logs.
+- El token de OpenStreetMap no se escribe en disco, ni en la base, ni en los logs. El servidor no lo guarda y no lo registra.
 - El original de la foto no se conserva. Solo existe en cuarentena mientras dura la subida, y esa carpeta no se publica.
 - Si el difuminado falla, se borra el original, la salida a medias y no se crea la fila de la foto.
 - El servicio no crea notas, changesets ni etiquetas en OpenStreetMap.

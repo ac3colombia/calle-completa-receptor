@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from receptor.config import Config, cargar_config
 from receptor.db import espacio_usado_bytes, inicializar
+from receptor.identidad import CacheIdentidad
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("receptor")

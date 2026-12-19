@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import FastAPI
@@ -20,13 +21,20 @@ log = logging.getLogger("receptor")
 
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or cargar_config()
+    if not config.usuarios_permitidos and not config.modo_abierto:
+        raise RuntimeError(
+            "USUARIOS_PERMITIDOS está vacía y MODO_ABIERTO no es verdadero. "
+            "El servicio no arranca: una lista vacía ya no abre la API a cualquier "
+            "usuario de OpenStreetMap. Indique los ids permitidos o ponga MODO_ABIERTO=true."
+        )
     app = FastAPI(title="calle-completa-receptor", docs_url=None, redoc_url=None)
     app.state.config = config
     app.state.db = inicializar(config)
     app.state.cache_identidad = CacheIdentidad()
     app.state.limite_ip = LimiteIP()
     app.state.sesiones_coord = {}
-    app.state.oauth_estados = set()
+    app.state.oauth_estados = {}
+    app.state.db_lock = asyncio.Lock()
 
     @app.get("/salud")
     def salud() -> dict:
@@ -38,6 +46,20 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
     app.include_router(coordinacion_router)
+
+    @app.middleware("http")
+    async def csp_coordinacion(request, call_next):
+        respuesta = await call_next(request)
+        if request.url.path.startswith("/coordinacion"):
+            respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
+        return respuesta
+
+    @app.middleware("http")
+    async def serializar_sqlite(request, call_next):
+        # One writer at a time on the shared SQLite connection.
+        async with request.app.state.db_lock:
+            return await call_next(request)
+
     return app
 
 

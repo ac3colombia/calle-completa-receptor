@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime, timezone
@@ -20,6 +21,9 @@ log = logging.getLogger("receptor")
 router = APIRouter()
 
 JPEG_MAGIA = b"\xff\xd8\xff"
+TIPOS_OBJETO = frozenset({"node", "way", "relation"})
+ID_OBJETO = re.compile(r"^[0-9]+$")
+LARGO_MAX_TEXTO = 200
 
 
 def _ahora_utc() -> str:
@@ -30,6 +34,46 @@ def _verdadero(valor: str | None) -> bool:
     if valor is None:
         return False
     return valor.strip().lower() in {"1", "true", "verdadero", "si", "sí"}
+
+
+def _tiene_control(valor: str) -> bool:
+    return any(ord(caracter) < 32 or ord(caracter) == 127 for caracter in valor)
+
+
+def _fecha_iso8601(valor: str) -> bool:
+    if not valor or _tiene_control(valor):
+        return False
+    texto = valor[:-1] + "+00:00" if valor.endswith("Z") else valor
+    try:
+        datetime.fromisoformat(texto)
+    except ValueError:
+        return False
+    return True
+
+
+def _texto_campo(valor: str, nombre: str) -> None:
+    if len(valor) > LARGO_MAX_TEXTO or _tiene_control(valor):
+        raise HTTPException(
+            status_code=400,
+            detail=f"El campo {nombre} no es válido.",
+        )
+
+
+def validar_metadatos_foto(
+    fecha: str,
+    tipo_pregunta: str,
+    tipo_objeto: str,
+    id_objeto: str,
+    respuesta: str,
+) -> None:
+    if not _fecha_iso8601(fecha):
+        raise HTTPException(status_code=400, detail="La fecha debe estar en ISO 8601.")
+    _texto_campo(tipo_pregunta, "tipo_pregunta")
+    _texto_campo(respuesta, "respuesta")
+    if tipo_objeto not in TIPOS_OBJETO:
+        raise HTTPException(status_code=400, detail="El tipo de objeto debe ser node, way o relation.")
+    if not ID_OBJETO.fullmatch(id_objeto):
+        raise HTTPException(status_code=400, detail="El id de objeto debe contener solo dígitos.")
 
 
 def _borrar_arbol(ruta: str) -> None:
@@ -81,6 +125,7 @@ async def subir_foto(
     _exigir_aceptacion(request, identidad)
     if not _verdadero(autoriza_guardar):
         raise HTTPException(status_code=400, detail="Debe autorizar el guardado de la foto.")
+    validar_metadatos_foto(fecha, tipo_pregunta, tipo_objeto, id_objeto, respuesta)
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise HTTPException(status_code=400, detail="La posición no es válida.")
     if direccion_camara is not None and not (0 <= direccion_camara < 360):

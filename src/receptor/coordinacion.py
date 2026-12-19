@@ -6,13 +6,16 @@ import io
 import logging
 import os
 import secrets
+import time
 import zipfile
+from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
 import piexif
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from receptor.auditoria import registrar
@@ -22,6 +25,18 @@ from receptor.limites import comprobar_limite_ip
 
 log = logging.getLogger("receptor")
 router = APIRouter()
+SESION_COORD_SEGUNDOS = 8 * 3600
+OAUTH_ESTADO_SEGUNDOS = 10 * 60
+OAUTH_ESTADO_TOPE = 256
+# Autoescape is on for HTML templates so client values cannot inject markup.
+plantillas = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "plantillas"))
+plantillas.env.autoescape = True
+
+
+def _pagina(request: Request, nombre: str, contexto: dict):
+    respuesta = plantillas.TemplateResponse(request, nombre, contexto)
+    respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
+    return respuesta
 
 
 def _serializador(request: Request) -> URLSafeSerializer:
@@ -39,7 +54,30 @@ def sesion_actual(request: Request) -> dict | None:
         sesion_id = _serializador(request).loads(cookie)
     except (BadSignature, HTTPException):
         return None
-    return request.app.state.sesiones_coord.get(sesion_id)
+    sesion = request.app.state.sesiones_coord.get(sesion_id)
+    if sesion is None:
+        return None
+    if sesion.get("caduca", 0) < time.time():
+        request.app.state.sesiones_coord.pop(sesion_id, None)
+        return None
+    return sesion
+
+
+def exigir_csrf(sesion: dict, csrf: str | None) -> None:
+    esperado = str(sesion.get("csrf") or "")
+    recibido = str(csrf or "")
+    if not esperado or not recibido or not secrets.compare_digest(esperado, recibido):
+        raise HTTPException(status_code=403, detail="Falta el token anti-CSRF.")
+
+
+def _purgar_oauth(estados: dict) -> None:
+    ahora = time.time()
+    vencidos = [clave for clave, creado in estados.items() if ahora - creado > OAUTH_ESTADO_SEGUNDOS]
+    for clave in vencidos:
+        estados.pop(clave, None)
+    while len(estados) >= OAUTH_ESTADO_TOPE:
+        mas_viejo = min(estados, key=estados.get)
+        estados.pop(mas_viejo, None)
 
 
 def exigir_coordinador(request: Request) -> dict:
@@ -128,18 +166,11 @@ def jpeg_para_josm(ruta: str, lat: float, lon: float, direccion: float | None) -
     return salida.getvalue()
 
 
-@router.get("/coordinacion", response_class=HTMLResponse)
-def pagina_coordinacion(request: Request) -> HTMLResponse:
+@router.get("/coordinacion")
+def pagina_coordinacion(request: Request):
     sesion = sesion_actual(request)
     if sesion is None:
-        html = """
-        <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Coordinación</title></head>
-        <body>
-        <h1>Coordinación</h1>
-        <p><a href="/coordinacion/entrar">Entrar con OpenStreetMap</a></p>
-        </body></html>
-        """
-        return HTMLResponse(html)
+        return _pagina(request, "entrar.html", {})
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
     registrar(
@@ -148,41 +179,28 @@ def pagina_coordinacion(request: Request) -> HTMLResponse:
         "listado",
         detalle=_detalle_filtros(filtros),
     )
-    items = []
-    for fila in filas:
-        items.append(
-            "<li>"
-            f"Foto {int(fila['id'])} · id OSM {int(fila['osm_id'])} · "
-            f"{fila['fecha']} · {fila['lat']}, {fila['lon']} · "
-            f"<a href='/coordinacion/fotos/{int(fila['id'])}'>ver</a>"
-            "</li>"
-        )
+    fotos = [
+        {
+            "id": int(fila["id"]),
+            "osm_id": int(fila["osm_id"]),
+            "fecha": fila["fecha"],
+            "lat": fila["lat"],
+            "lon": fila["lon"],
+        }
+        for fila in filas
+    ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
-    html = f"""
-    <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Coordinación</title></head>
-    <body>
-    <h1>Coordinación</h1>
-    <p>Id OSM: {int(sesion["osm_id"])}</p>
-    <form method="get" action="/coordinacion">
-      <label>Desde <input name="fecha_desde" value="{filtros['fecha_desde'] or ''}"></label>
-      <label>Hasta <input name="fecha_hasta" value="{filtros['fecha_hasta'] or ''}"></label>
-      <label>Lat mín <input name="lat_min" value="{'' if filtros['lat_min'] is None else filtros['lat_min']}"></label>
-      <label>Lat máx <input name="lat_max" value="{'' if filtros['lat_max'] is None else filtros['lat_max']}"></label>
-      <label>Lon mín <input name="lon_min" value="{'' if filtros['lon_min'] is None else filtros['lon_min']}"></label>
-      <label>Lon máx <input name="lon_max" value="{'' if filtros['lon_max'] is None else filtros['lon_max']}"></label>
-      <button type="submit">Filtrar</button>
-    </form>
-    <p><a href="/coordinacion/josm.zip?{consulta}">Descargar ZIP para JOSM</a></p>
-    <ul>{''.join(items) or '<li>No hay fotos con ese filtro.</li>'}</ul>
-    <form method="post" action="/coordinacion/usuarios/borrar">
-      <label>Id OSM del usuario <input name="osm_id" required></label>
-      <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y la revocación de sus aceptaciones</label>
-      <button type="submit">Borrar datos del usuario</button>
-    </form>
-    <p><a href="/coordinacion/salir">Salir</a></p>
-    </body></html>
-    """
-    return HTMLResponse(html)
+    return _pagina(
+        request,
+        "lista.html",
+        {
+            "osm_id": int(sesion["osm_id"]),
+            "filtros": filtros,
+            "fotos": fotos,
+            "consulta": consulta,
+            "csrf": sesion["csrf"],
+        },
+    )
 
 
 @router.get("/coordinacion/entrar")
@@ -192,7 +210,8 @@ def entrar(request: Request) -> RedirectResponse:
     if not config.osm_oauth_client_id or not config.osm_oauth_redirect_uri:
         raise HTTPException(status_code=503, detail="La coordinación no está configurada.")
     estado = secrets.token_urlsafe(24)
-    request.app.state.oauth_estados.add(estado)
+    _purgar_oauth(request.app.state.oauth_estados)
+    request.app.state.oauth_estados[estado] = time.time()
     consulta = urlencode(
         {
             "response_type": "code",
@@ -210,10 +229,14 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
     comprobar_limite_ip(request)
     config = request.app.state.config
     conexion = request.app.state.db
-    if not state or state not in request.app.state.oauth_estados:
+    estados = request.app.state.oauth_estados
+    creado = estados.get(state) if state else None
+    if creado is None or time.time() - creado > OAUTH_ESTADO_SEGUNDOS:
+        if state:
+            estados.pop(state, None)
         registrar(conexion, None, "login_rechazado", detalle="estado")
         raise HTTPException(status_code=400, detail="El retorno de OpenStreetMap no es válido.")
-    request.app.state.oauth_estados.discard(state)
+    estados.pop(state, None)
     try:
         respuesta = httpx.post(
             f"{config.osm_oauth_base}/oauth2/token",
@@ -247,9 +270,11 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
         registrar(conexion, identidad.osm_id, "login_rechazado", detalle="lista")
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     sesion_id = secrets.token_urlsafe(24)
+    # The OSM token is used only to look up identity and is not kept in the session.
     request.app.state.sesiones_coord[sesion_id] = {
         "osm_id": identidad.osm_id,
-        "token": token,
+        "csrf": secrets.token_urlsafe(24),
+        "caduca": time.time() + SESION_COORD_SEGUNDOS,
     }
     registrar(conexion, identidad.osm_id, "login_correcto")
     log.info("coordinator_login osm_id=%s", identidad.osm_id)
@@ -259,12 +284,16 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
         _serializador(request).dumps(sesion_id),
         httponly=True,
         samesite="lax",
+        secure=config.cookie_coord_segura,
+        max_age=SESION_COORD_SEGUNDOS,
     )
     return respuesta_http
 
 
-@router.get("/coordinacion/salir")
-def salir(request: Request) -> RedirectResponse:
+@router.post("/coordinacion/salir")
+def salir(request: Request, csrf: str | None = Form(None)) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
     cookie = request.cookies.get("sesion_coord")
     if cookie:
         try:
@@ -272,38 +301,36 @@ def salir(request: Request) -> RedirectResponse:
             request.app.state.sesiones_coord.pop(sesion_id, None)
         except (BadSignature, HTTPException):
             pass
-    respuesta = RedirectResponse("/coordinacion", status_code=302)
+    respuesta = RedirectResponse("/coordinacion", status_code=303)
     respuesta.delete_cookie("sesion_coord")
     return respuesta
 
 
-@router.get("/coordinacion/fotos/{foto_id}", response_class=HTMLResponse)
-def ver_foto(foto_id: int, request: Request) -> HTMLResponse:
+@router.get("/coordinacion/fotos/{foto_id}")
+def ver_foto(foto_id: int, request: Request):
     sesion = exigir_coordinador(request)
     fila = request.app.state.db.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
     if fila is None:
         raise HTTPException(status_code=404, detail="No se encontró esa foto.")
     registrar(request.app.state.db, sesion["osm_id"], "ver_foto", objetivo=str(foto_id))
-    html = f"""
-    <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Foto {foto_id}</title></head>
-    <body>
-    <p>Id OSM del coordinador: {int(sesion["osm_id"])}</p>
-    <p>Foto {int(fila["id"])} · id OSM {int(fila["osm_id"])}</p>
-    <p>Fecha: {fila["fecha"]}</p>
-    <p>Posición: {fila["lat"]}, {fila["lon"]}</p>
-    <p>Dirección de cámara: {fila["direccion_camara"] if fila["direccion_camara"] is not None else "sin dato"}</p>
-    <p>Pregunta: {fila["tipo_pregunta"]}</p>
-    <p>Objeto: {fila["tipo_objeto"]} {fila["id_objeto"]}</p>
-    <p>Respuesta: {fila["respuesta"]}</p>
-    <p>Regiones difuminadas: {int(fila["regiones_difuminadas"])}</p>
-    <p><img src="/coordinacion/fotos/{int(fila["id"])}/imagen" alt="Foto difuminada"></p>
-    <form method="post" action="/coordinacion/fotos/{int(fila["id"])}/borrar">
-      <button type="submit">Borrar esta foto</button>
-    </form>
-    <p><a href="/coordinacion">Volver</a></p>
-    </body></html>
-    """
-    return HTMLResponse(html)
+    foto = {
+        "id": int(fila["id"]),
+        "osm_id": int(fila["osm_id"]),
+        "fecha": fila["fecha"],
+        "lat": fila["lat"],
+        "lon": fila["lon"],
+        "direccion_camara": fila["direccion_camara"],
+        "tipo_pregunta": fila["tipo_pregunta"],
+        "tipo_objeto": fila["tipo_objeto"],
+        "id_objeto": fila["id_objeto"],
+        "respuesta": fila["respuesta"],
+        "regiones_difuminadas": int(fila["regiones_difuminadas"]),
+    }
+    return _pagina(
+        request,
+        "foto.html",
+        {"osm_id": int(sesion["osm_id"]), "foto": foto, "csrf": sesion["csrf"]},
+    )
 
 
 @router.get("/coordinacion/fotos/{foto_id}/imagen")
@@ -317,8 +344,13 @@ def imagen_foto(foto_id: int, request: Request) -> FileResponse:
 
 
 @router.post("/coordinacion/fotos/{foto_id}/borrar")
-def borrar_foto_coord(foto_id: int, request: Request) -> RedirectResponse:
+def borrar_foto_coord(
+    foto_id: int,
+    request: Request,
+    csrf: str | None = Form(None),
+) -> RedirectResponse:
     sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
     conexion = request.app.state.db
     fila = conexion.execute("SELECT ruta FROM fotos WHERE id = ?", (foto_id,)).fetchone()
     if fila is None:
@@ -336,8 +368,10 @@ def borrar_usuario_coord(
     request: Request,
     osm_id: int = Form(...),
     confirmar: str | None = Form(None),
+    csrf: str | None = Form(None),
 ) -> RedirectResponse:
     sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
     if confirmar != "si":
         raise HTTPException(status_code=400, detail="Debe confirmar el borrado de los datos del usuario.")
     conexion = request.app.state.db

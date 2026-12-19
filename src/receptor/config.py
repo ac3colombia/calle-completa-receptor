@@ -29,6 +29,25 @@ def _lista_ids(nombre: str) -> frozenset[int]:
     return frozenset(ids)
 
 
+def _verdadero(nombre: str, defecto: bool = False) -> bool:
+    bruto = _texto(nombre).lower()
+    if not bruto:
+        return defecto
+    return bruto in {"1", "true", "verdadero", "si", "sí", "yes"}
+
+
+def _lista_textos(nombre: str) -> tuple[str, ...]:
+    bruto = _texto(nombre)
+    if not bruto:
+        return ()
+    valores = []
+    for parte in bruto.split(","):
+        parte = parte.strip()
+        if parte:
+            valores.append(parte)
+    return tuple(valores)
+
+
 @dataclass(frozen=True)
 class Config:
     version: str
@@ -36,8 +55,10 @@ class Config:
     max_fotos_dia: int
     max_gb: float
     usuarios_permitidos: frozenset[int]
+    modo_abierto: bool
     retencion_fotos_dias: int
     limite_ip_por_minuto: int
+    proxies_de_confianza: tuple[str, ...]
     osm_api_base: str
     osm_oauth_base: str
     osm_oauth_client_id: str
@@ -45,6 +66,7 @@ class Config:
     osm_oauth_redirect_uri: str
     coordinadores: frozenset[int]
     sesion_coord_secreto: str
+    cookie_coord_segura: bool
     ruta_datos: str
     respaldo_destino: str
     respaldo_clave: str
@@ -78,6 +100,14 @@ def cargar_config() -> Config:
     max_gb = float(max_gb_bruto)
     if max_gb <= 0:
         raise RuntimeError("MAX_GB debe ser un número mayor que cero.")
+    usuarios_permitidos = _lista_ids("USUARIOS_PERMITIDOS")
+    modo_abierto = _verdadero("MODO_ABIERTO", False)
+    if not usuarios_permitidos and not modo_abierto:
+        raise RuntimeError(
+            "USUARIOS_PERMITIDOS está vacía y MODO_ABIERTO no es verdadero. "
+            "El servicio no arranca: una lista vacía ya no abre la API a cualquier "
+            "usuario de OpenStreetMap. Indique los ids permitidos o ponga MODO_ABIERTO=true."
+        )
     ruta_datos = _texto("RUTA_DATOS", "/datos")
     modelos_dir = _texto("MODELOS_DIR", "/modelos")
     return Config(
@@ -85,9 +115,11 @@ def cargar_config() -> Config:
         max_foto_kb=_entero("MAX_FOTO_KB", 600),
         max_fotos_dia=_entero("MAX_FOTOS_DIA", 300),
         max_gb=max_gb,
-        usuarios_permitidos=_lista_ids("USUARIOS_PERMITIDOS"),
+        usuarios_permitidos=usuarios_permitidos,
+        modo_abierto=modo_abierto,
         retencion_fotos_dias=_entero("RETENCION_FOTOS_DIAS", 365),
         limite_ip_por_minuto=_entero("LIMITE_IP_POR_MINUTO", 60),
+        proxies_de_confianza=_lista_textos("PROXIES_DE_CONFIANZA"),
         osm_api_base=_texto("OSM_API_BASE", "https://api.openstreetmap.org").rstrip("/"),
         osm_oauth_base=_texto("OSM_OAUTH_BASE", "https://www.openstreetmap.org").rstrip("/"),
         osm_oauth_client_id=_texto("OSM_OAUTH_CLIENT_ID"),
@@ -95,6 +127,7 @@ def cargar_config() -> Config:
         osm_oauth_redirect_uri=_texto("OSM_OAUTH_REDIRECT_URI"),
         coordinadores=_lista_ids("COORDINADORES"),
         sesion_coord_secreto=_texto("SESION_COORD_SECRETO"),
+        cookie_coord_segura=_verdadero("COOKIE_COORD_SEGURA", True),
         ruta_datos=ruta_datos,
         respaldo_destino=_texto("RESPALDO_DESTINO"),
         respaldo_clave=_texto("RESPALDO_CLAVE"),

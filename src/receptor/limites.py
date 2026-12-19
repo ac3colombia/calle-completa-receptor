@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -33,9 +34,74 @@ class LimiteIP:
         ventana.append(ahora)
 
 
+def _redes_confianza(config: Config) -> list:
+    redes = []
+    for bruto in config.proxies_de_confianza:
+        try:
+            redes.append(ipaddress.ip_network(bruto, strict=False))
+        except ValueError:
+            continue
+    return redes
+
+
+def _ip_parseada(valor: str) -> str | None:
+    texto = valor.strip()
+    if not texto:
+        return None
+    if texto.startswith("[") and "]" in texto:
+        texto = texto[1 : texto.index("]")]
+    try:
+        return str(ipaddress.ip_address(texto))
+    except ValueError:
+        pass
+    if texto.count(":") == 1:
+        host, _, _puerto = texto.partition(":")
+        try:
+            return str(ipaddress.ip_address(host))
+        except ValueError:
+            return None
+    return None
+
+
+def _peer_de_confianza(peer: str, config: Config) -> bool:
+    ip_peer = _ip_parseada(peer)
+    if ip_peer is None:
+        return False
+    direccion = ipaddress.ip_address(ip_peer)
+    return any(direccion in red for red in _redes_confianza(config))
+
+
+def _ultimo_salto_valido(cabecera: str, config: Config) -> str | None:
+    saltos = [_ip_parseada(parte) for parte in cabecera.split(",")]
+    validos = [salto for salto in saltos if salto]
+    if not validos:
+        return None
+    redes = _redes_confianza(config)
+    # Walk from the right and skip hops that are themselves trusted proxies.
+    for salto in reversed(validos):
+        direccion = ipaddress.ip_address(salto)
+        if any(direccion in red for red in redes):
+            continue
+        return salto
+    return validos[-1]
+
+
 def ip_de(request: Request) -> str:
-    if request.client and request.client.host:
-        return request.client.host
+    peer = request.client.host if request.client and request.client.host else ""
+    config: Config = request.app.state.config
+    if peer and _peer_de_confianza(peer, config):
+        cf = request.headers.get("cf-connecting-ip")
+        if cf:
+            ip_cf = _ip_parseada(cf)
+            if ip_cf:
+                return ip_cf
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            ip_xff = _ultimo_salto_valido(xff, config)
+            if ip_xff:
+                return ip_xff
+    if peer:
+        return peer
     return "desconocida"
 
 

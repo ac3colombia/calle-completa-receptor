@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from receptor.aceptaciones import router as aceptaciones_router
 from receptor.config import Config, cargar_config
+from receptor.coordinacion import router as coordinacion_router
 from receptor.db import espacio_usado_bytes, inicializar
 from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
@@ -24,6 +25,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.db = inicializar(config)
     app.state.cache_identidad = CacheIdentidad()
     app.state.limite_ip = LimiteIP()
+    app.state.sesiones_coord = {}
+    app.state.oauth_estados = set()
 
     @app.get("/salud")
     def salud() -> dict:
@@ -34,6 +37,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
+    app.include_router(coordinacion_router)
     return app
 
 

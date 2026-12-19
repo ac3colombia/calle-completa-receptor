@@ -46,13 +46,14 @@ def _app_desde_entorno() -> FastAPI:
 
 
 # Uvicorn entry point. Tests call crear_app() with an explicit config.
-app = None
+# Do not bind app = None: that name would hide module __getattr__ and uvicorn would load None.
+_app_cargada = None
 
 
 def __getattr__(nombre: str):
+    global _app_cargada
     if nombre == "app":
-        global app
-        if app is None:
-            app = _app_desde_entorno()
-        return app
+        if _app_cargada is None:
+            _app_cargada = _app_desde_entorno()
+        return _app_cargada
     raise AttributeError(nombre)

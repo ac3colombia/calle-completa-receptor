@@ -38,6 +38,14 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
     app.include_router(coordinacion_router)
+
+    @app.middleware("http")
+    async def csp_coordinacion(request, call_next):
+        respuesta = await call_next(request)
+        if request.url.path.startswith("/coordinacion"):
+            respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
+        return respuesta
+
     return app
 
 

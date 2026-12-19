@@ -7,12 +7,14 @@ import logging
 import os
 import secrets
 import zipfile
+from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
 import piexif
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from receptor.auditoria import registrar
@@ -22,6 +24,15 @@ from receptor.limites import comprobar_limite_ip
 
 log = logging.getLogger("receptor")
 router = APIRouter()
+# Autoescape is on for HTML templates so client values cannot inject markup.
+plantillas = Jinja2Templates(directory=str(Path(__file__).resolve().parent / "plantillas"))
+plantillas.env.autoescape = True
+
+
+def _pagina(request: Request, nombre: str, contexto: dict):
+    respuesta = plantillas.TemplateResponse(request, nombre, contexto)
+    respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
+    return respuesta
 
 
 def _serializador(request: Request) -> URLSafeSerializer:
@@ -128,18 +139,11 @@ def jpeg_para_josm(ruta: str, lat: float, lon: float, direccion: float | None) -
     return salida.getvalue()
 
 
-@router.get("/coordinacion", response_class=HTMLResponse)
-def pagina_coordinacion(request: Request) -> HTMLResponse:
+@router.get("/coordinacion")
+def pagina_coordinacion(request: Request):
     sesion = sesion_actual(request)
     if sesion is None:
-        html = """
-        <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Coordinación</title></head>
-        <body>
-        <h1>Coordinación</h1>
-        <p><a href="/coordinacion/entrar">Entrar con OpenStreetMap</a></p>
-        </body></html>
-        """
-        return HTMLResponse(html)
+        return _pagina(request, "entrar.html", {})
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
     registrar(
@@ -148,41 +152,27 @@ def pagina_coordinacion(request: Request) -> HTMLResponse:
         "listado",
         detalle=_detalle_filtros(filtros),
     )
-    items = []
-    for fila in filas:
-        items.append(
-            "<li>"
-            f"Foto {int(fila['id'])} · id OSM {int(fila['osm_id'])} · "
-            f"{fila['fecha']} · {fila['lat']}, {fila['lon']} · "
-            f"<a href='/coordinacion/fotos/{int(fila['id'])}'>ver</a>"
-            "</li>"
-        )
+    fotos = [
+        {
+            "id": int(fila["id"]),
+            "osm_id": int(fila["osm_id"]),
+            "fecha": fila["fecha"],
+            "lat": fila["lat"],
+            "lon": fila["lon"],
+        }
+        for fila in filas
+    ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
-    html = f"""
-    <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Coordinación</title></head>
-    <body>
-    <h1>Coordinación</h1>
-    <p>Id OSM: {int(sesion["osm_id"])}</p>
-    <form method="get" action="/coordinacion">
-      <label>Desde <input name="fecha_desde" value="{filtros['fecha_desde'] or ''}"></label>
-      <label>Hasta <input name="fecha_hasta" value="{filtros['fecha_hasta'] or ''}"></label>
-      <label>Lat mín <input name="lat_min" value="{'' if filtros['lat_min'] is None else filtros['lat_min']}"></label>
-      <label>Lat máx <input name="lat_max" value="{'' if filtros['lat_max'] is None else filtros['lat_max']}"></label>
-      <label>Lon mín <input name="lon_min" value="{'' if filtros['lon_min'] is None else filtros['lon_min']}"></label>
-      <label>Lon máx <input name="lon_max" value="{'' if filtros['lon_max'] is None else filtros['lon_max']}"></label>
-      <button type="submit">Filtrar</button>
-    </form>
-    <p><a href="/coordinacion/josm.zip?{consulta}">Descargar ZIP para JOSM</a></p>
-    <ul>{''.join(items) or '<li>No hay fotos con ese filtro.</li>'}</ul>
-    <form method="post" action="/coordinacion/usuarios/borrar">
-      <label>Id OSM del usuario <input name="osm_id" required></label>
-      <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y la revocación de sus aceptaciones</label>
-      <button type="submit">Borrar datos del usuario</button>
-    </form>
-    <p><a href="/coordinacion/salir">Salir</a></p>
-    </body></html>
-    """
-    return HTMLResponse(html)
+    return _pagina(
+        request,
+        "lista.html",
+        {
+            "osm_id": int(sesion["osm_id"]),
+            "filtros": filtros,
+            "fotos": fotos,
+            "consulta": consulta,
+        },
+    )
 
 
 @router.get("/coordinacion/entrar")
@@ -277,33 +267,27 @@ def salir(request: Request) -> RedirectResponse:
     return respuesta
 
 
-@router.get("/coordinacion/fotos/{foto_id}", response_class=HTMLResponse)
-def ver_foto(foto_id: int, request: Request) -> HTMLResponse:
+@router.get("/coordinacion/fotos/{foto_id}")
+def ver_foto(foto_id: int, request: Request):
     sesion = exigir_coordinador(request)
     fila = request.app.state.db.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
     if fila is None:
         raise HTTPException(status_code=404, detail="No se encontró esa foto.")
     registrar(request.app.state.db, sesion["osm_id"], "ver_foto", objetivo=str(foto_id))
-    html = f"""
-    <!doctype html><html lang="es"><head><meta charset="utf-8"><title>Foto {foto_id}</title></head>
-    <body>
-    <p>Id OSM del coordinador: {int(sesion["osm_id"])}</p>
-    <p>Foto {int(fila["id"])} · id OSM {int(fila["osm_id"])}</p>
-    <p>Fecha: {fila["fecha"]}</p>
-    <p>Posición: {fila["lat"]}, {fila["lon"]}</p>
-    <p>Dirección de cámara: {fila["direccion_camara"] if fila["direccion_camara"] is not None else "sin dato"}</p>
-    <p>Pregunta: {fila["tipo_pregunta"]}</p>
-    <p>Objeto: {fila["tipo_objeto"]} {fila["id_objeto"]}</p>
-    <p>Respuesta: {fila["respuesta"]}</p>
-    <p>Regiones difuminadas: {int(fila["regiones_difuminadas"])}</p>
-    <p><img src="/coordinacion/fotos/{int(fila["id"])}/imagen" alt="Foto difuminada"></p>
-    <form method="post" action="/coordinacion/fotos/{int(fila["id"])}/borrar">
-      <button type="submit">Borrar esta foto</button>
-    </form>
-    <p><a href="/coordinacion">Volver</a></p>
-    </body></html>
-    """
-    return HTMLResponse(html)
+    foto = {
+        "id": int(fila["id"]),
+        "osm_id": int(fila["osm_id"]),
+        "fecha": fila["fecha"],
+        "lat": fila["lat"],
+        "lon": fila["lon"],
+        "direccion_camara": fila["direccion_camara"],
+        "tipo_pregunta": fila["tipo_pregunta"],
+        "tipo_objeto": fila["tipo_objeto"],
+        "id_objeto": fila["id_objeto"],
+        "respuesta": fila["respuesta"],
+        "regiones_difuminadas": int(fila["regiones_difuminadas"]),
+    }
+    return _pagina(request, "foto.html", {"osm_id": int(sesion["osm_id"]), "foto": foto})
 
 
 @router.get("/coordinacion/fotos/{foto_id}/imagen")

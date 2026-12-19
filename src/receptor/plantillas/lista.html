@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Coordinación</title>
+</head>
+<body>
+  <h1>Coordinación</h1>
+  <p>Id OSM: {{ osm_id }}</p>
+  <form method="get" action="/coordinacion">
+    <label>Desde <input name="fecha_desde" value="{{ filtros.fecha_desde or '' }}"></label>
+    <label>Hasta <input name="fecha_hasta" value="{{ filtros.fecha_hasta or '' }}"></label>
+    <label>Lat mín <input name="lat_min" value="{{ '' if filtros.lat_min is none else filtros.lat_min }}"></label>
+    <label>Lat máx <input name="lat_max" value="{{ '' if filtros.lat_max is none else filtros.lat_max }}"></label>
+    <label>Lon mín <input name="lon_min" value="{{ '' if filtros.lon_min is none else filtros.lon_min }}"></label>
+    <label>Lon máx <input name="lon_max" value="{{ '' if filtros.lon_max is none else filtros.lon_max }}"></label>
+    <button type="submit">Filtrar</button>
+  </form>
+  <p><a href="/coordinacion/josm.zip?{{ consulta }}">Descargar ZIP para JOSM</a></p>
+  <ul>
+    {% if fotos %}
+      {% for foto in fotos %}
+      <li>
+        Foto {{ foto.id }} · id OSM {{ foto.osm_id }} ·
+        {{ foto.fecha }} · {{ foto.lat }}, {{ foto.lon }} ·
+        <a href="/coordinacion/fotos/{{ foto.id }}">ver</a>
+      </li>
+      {% endfor %}
+    {% else %}
+      <li>No hay fotos con ese filtro.</li>
+    {% endif %}
+  </ul>
+  <form method="post" action="/coordinacion/usuarios/borrar">
+    <label>Id OSM del usuario <input name="osm_id" required></label>
+    <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y la revocación de sus aceptaciones</label>
+    <button type="submit">Borrar datos del usuario</button>
+  </form>
+  <p><a href="/coordinacion/salir">Salir</a></p>
+</body>
+</html>

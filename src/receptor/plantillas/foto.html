@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Foto {{ foto.id }}</title>
+</head>
+<body>
+  <p>Id OSM del coordinador: {{ osm_id }}</p>
+  <p>Foto {{ foto.id }} · id OSM {{ foto.osm_id }}</p>
+  <p>Fecha: {{ foto.fecha }}</p>
+  <p>Posición: {{ foto.lat }}, {{ foto.lon }}</p>
+  <p>Dirección de cámara: {{ foto.direccion_camara if foto.direccion_camara is not none else "sin dato" }}</p>
+  <p>Pregunta: {{ foto.tipo_pregunta }}</p>
+  <p>Objeto: {{ foto.tipo_objeto }} {{ foto.id_objeto }}</p>
+  <p>Respuesta: {{ foto.respuesta }}</p>
+  <p>Regiones difuminadas: {{ foto.regiones_difuminadas }}</p>
+  <p><img src="/coordinacion/fotos/{{ foto.id }}/imagen" alt="Foto difuminada"></p>
+  <form method="post" action="/coordinacion/fotos/{{ foto.id }}/borrar">
+    <button type="submit">Borrar esta foto</button>
+  </form>
+  <p><a href="/coordinacion">Volver</a></p>
+</body>
+</html>

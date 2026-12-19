@@ -18,7 +18,7 @@ python scripts/descargar_modelos.py --destino modelos
 cp .env.example .env
 ```
 
-Complete `.env`. `MAX_GB` es obligatorio y no tiene valor por defecto. `VERSION` también es obligatorio.
+Complete `.env`. `MAX_GB` tiene valor por defecto 20. `VERSION` es obligatorio.
 
 ```bash
 export $(grep -v '^#' .env | xargs)
@@ -35,7 +35,7 @@ El archivo de Compose se llama `docker-compose.yml`.
 
 ```bash
 cp .env.example .env
-# Complete MAX_GB y el resto de variables.
+# Complete las variables. `MAX_GB` puede quedar en 20.
 docker compose up --build
 ```
 
@@ -54,7 +54,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_AUDIO_SEGUNDOS` | Tope de duración real, medida al decodificar. Por defecto 60. |
 | `MAX_AUDIOS_DIA` | Tope de audios aceptados por usuario y por día. Por defecto 1000. El día se corta en America/Bogota. |
 | `AUDIO_MODO` | `POR_DECIDIR` (valor por defecto), `guardar` o `solo_texto`. Con `POR_DECIDIR` el servicio rechaza las subidas de audio: no adivina el modo. `guardar` conserva el audio ya sin metadatos. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla, no queda ni audio ni fila. |
-| `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Obligatorio. Sin número acordado: POR_DECIDIR. Si se supera, la subida se rechaza y no se borra nada antiguo. |
+| `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
 | `RETENCION_FOTOS_DIAS` | Borrado por antigüedad. Provisional 365. POR_DECIDIR. |

@@ -17,6 +17,13 @@ def _entero(nombre: str, defecto: int) -> int:
     return int(bruto)
 
 
+def _flotante(nombre: str, defecto: float) -> float:
+    bruto = _texto(nombre)
+    if not bruto:
+        return defecto
+    return float(bruto)
+
+
 def _lista_ids(nombre: str) -> frozenset[int]:
     bruto = _texto(nombre)
     if not bruto:
@@ -103,10 +110,7 @@ def cargar_config() -> Config:
     version = _texto("VERSION")
     if not version:
         raise RuntimeError("Falta VERSION en el entorno.")
-    max_gb_bruto = _texto("MAX_GB")
-    if not max_gb_bruto:
-        raise RuntimeError("Falta MAX_GB en el entorno. No hay un valor por defecto.")
-    max_gb = float(max_gb_bruto)
+    max_gb = _flotante("MAX_GB", 20.0)
     if max_gb <= 0:
         raise RuntimeError("MAX_GB debe ser un número mayor que cero.")
     usuarios_permitidos = _lista_ids("USUARIOS_PERMITIDOS")

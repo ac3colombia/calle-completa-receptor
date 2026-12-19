@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl libglib2.0-0 libgomp1 \
+    && apt-get install -y --no-install-recommends age ca-certificates curl libglib2.0-0 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -16,6 +16,8 @@ COPY licencias licencias
 RUN python scripts/descargar_modelos.py --destino /modelos
 
 COPY src src
+COPY scripts/respaldo.sh scripts/respaldo.sh
+RUN chmod +x scripts/respaldo.sh
 
 ENV PYTHONPATH=/app/src
 ENV MODELOS_DIR=/modelos

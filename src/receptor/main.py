@@ -6,6 +6,7 @@ import logging
 
 from fastapi import FastAPI
 
+from receptor.aceptaciones import router as aceptaciones_router
 from receptor.config import Config, cargar_config
 from receptor.db import espacio_usado_bytes, inicializar
 from receptor.identidad import CacheIdentidad
@@ -19,6 +20,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app = FastAPI(title="calle-completa-receptor", docs_url=None, redoc_url=None)
     app.state.config = config
     app.state.db = inicializar(config)
+    app.state.cache_identidad = CacheIdentidad()
 
     @app.get("/salud")
     def salud() -> dict:
@@ -27,6 +29,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "espacio_usado_bytes": espacio_usado_bytes(config),
         }
 
+    app.include_router(aceptaciones_router)
     return app
 
 

@@ -1,0 +1,101 @@
+"""SQLite storage on the data volume."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from contextlib import contextmanager
+from typing import Iterator
+
+from receptor.config import Config
+
+ESQUEMA = """
+CREATE TABLE IF NOT EXISTS aceptaciones (
+    id INTEGER PRIMARY KEY,
+    osm_id INTEGER NOT NULL,
+    osm_usuario TEXT NOT NULL,
+    fecha_utc TEXT NOT NULL,
+    version_texto TEXT NOT NULL,
+    version_app TEXT NOT NULL,
+    revocada INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS fotos (
+    id INTEGER PRIMARY KEY,
+    osm_id INTEGER NOT NULL,
+    osm_usuario TEXT NOT NULL,
+    ruta TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    direccion_camara REAL,
+    fecha TEXT NOT NULL,
+    tipo_pregunta TEXT NOT NULL,
+    tipo_objeto TEXT NOT NULL,
+    id_objeto TEXT NOT NULL,
+    respuesta TEXT NOT NULL,
+    regiones_difuminadas INTEGER NOT NULL,
+    guardado_en TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auditoria (
+    id INTEGER PRIMARY KEY,
+    fecha_utc TEXT NOT NULL,
+    coordinador_osm_id INTEGER,
+    accion TEXT NOT NULL,
+    objetivo TEXT,
+    detalle TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_aceptaciones_usuario ON aceptaciones (osm_id, fecha_utc);
+CREATE INDEX IF NOT EXISTS idx_fotos_usuario ON fotos (osm_id, guardado_en);
+CREATE INDEX IF NOT EXISTS idx_fotos_guardado ON fotos (guardado_en);
+"""
+
+
+def preparar_directorios(config: Config) -> None:
+    os.makedirs(config.ruta_datos, exist_ok=True)
+    os.makedirs(config.ruta_cuarentena, exist_ok=True)
+    os.makedirs(config.ruta_fotos, exist_ok=True)
+
+
+def conectar(config: Config) -> sqlite3.Connection:
+    conexion = sqlite3.connect(config.ruta_sqlite, check_same_thread=False)
+    conexion.row_factory = sqlite3.Row
+    conexion.execute("PRAGMA foreign_keys = ON")
+    conexion.execute("PRAGMA journal_mode = WAL")
+    return conexion
+
+
+def inicializar(config: Config) -> sqlite3.Connection:
+    preparar_directorios(config)
+    conexion = conectar(config)
+    conexion.executescript(ESQUEMA)
+    conexion.commit()
+    return conexion
+
+
+@contextmanager
+def transaccion(conexion: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    try:
+        yield conexion
+        conexion.commit()
+    except Exception:
+        conexion.rollback()
+        raise
+
+
+def espacio_usado_bytes(config: Config) -> int:
+    total = 0
+    if os.path.isfile(config.ruta_sqlite):
+        total += os.path.getsize(config.ruta_sqlite)
+    for raiz in (config.ruta_fotos,):
+        if not os.path.isdir(raiz):
+            continue
+        for dirpath, _dirnames, filenames in os.walk(raiz):
+            for nombre in filenames:
+                ruta = os.path.join(dirpath, nombre)
+                try:
+                    total += os.path.getsize(ruta)
+                except OSError:
+                    continue
+    return total

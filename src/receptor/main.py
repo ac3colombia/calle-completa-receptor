@@ -1,0 +1,46 @@
+"""FastAPI application for calle-completa-receptor."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI
+
+from receptor.config import Config, cargar_config
+from receptor.db import espacio_usado_bytes, inicializar
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+log = logging.getLogger("receptor")
+
+
+def crear_app(config: Config | None = None) -> FastAPI:
+    config = config or cargar_config()
+    app = FastAPI(title="calle-completa-receptor", docs_url=None, redoc_url=None)
+    app.state.config = config
+    app.state.db = inicializar(config)
+
+    @app.get("/salud")
+    def salud() -> dict:
+        return {
+            "estado": "ok",
+            "espacio_usado_bytes": espacio_usado_bytes(config),
+        }
+
+    return app
+
+
+def _app_desde_entorno() -> FastAPI:
+    return crear_app()
+
+
+# Uvicorn entry point. Tests call crear_app() with an explicit config.
+app = None
+
+
+def __getattr__(nombre: str):
+    if nombre == "app":
+        global app
+        if app is None:
+            app = _app_desde_entorno()
+        return app
+    raise AttributeError(nombre)

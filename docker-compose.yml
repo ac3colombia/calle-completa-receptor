@@ -8,5 +8,13 @@ services:
       - "8000:8000"
     restart: unless-stopped
 
+  retencion:
+    build: .
+    env_file: .env
+    volumes:
+      - datos:/datos
+    command: ["python", "-m", "receptor.retencion", "--bucle"]
+    restart: unless-stopped
+
 volumes:
   datos:

@@ -55,8 +55,10 @@ case "$RESPALDO_CLAVE" in
     ;;
 esac
 
-# Keep only the newest RESPALDO_CONSERVAR archives. Deleted live data can remain
-# in older copies until this rotation removes them.
+# Keep only the newest RESPALDO_CONSERVAR archives. Deleted live data remains
+# in older copies until those copies rotate. The real time until a deleted
+# item fully disappears is RESPALDO_CONSERVAR times the interval between copies.
+# This script does not change that rotation.
 conservar="${RESPALDO_CONSERVAR:-7}"
 case "$conservar" in
   ''|*[!0-9]*)

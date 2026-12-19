@@ -1,6 +1,6 @@
 # calle-completa-receptor
 
-Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, borrar y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento. No escribe en OpenStreetMap.
+Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, marcar como procesado y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento. No escribe en OpenStreetMap.
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
@@ -53,12 +53,14 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_AUDIO_KB` | Tope del archivo de audio. Por defecto 500. |
 | `MAX_AUDIO_SEGUNDOS` | Tope de duración real, medida al decodificar. Por defecto 60. |
 | `MAX_AUDIOS_DIA` | Tope de audios aceptados por usuario y por día. Por defecto 1000. El día se corta en America/Bogota. |
-| `AUDIO_MODO` | `POR_DECIDIR` (valor por defecto), `guardar` o `solo_texto`. Con `POR_DECIDIR` el servicio rechaza las subidas de audio: no adivina el modo. `guardar` conserva el audio ya sin metadatos. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla, no queda ni audio ni fila. |
+| `AUDIO_MODO` | `POR_DECIDIR` (valor por defecto), `guardar` o `solo_texto`. Con `POR_DECIDIR` el servicio rechaza las subidas de audio: no adivina el modo. `guardar` conserva el audio ya sin metadatos y también guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla en `solo_texto`, no queda ni audio ni fila. |
 | `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
-| `RETENCION_FOTOS_DIAS` | Borrado por antigüedad. Provisional 365. POR_DECIDIR. |
-| `RETENCION_AUDIOS_DIAS` | Borrado de audios y transcripciones por antigüedad. Provisional 90. POR_DECIDIR. |
+| `DIAS_TRAS_PROCESADO` | Días hasta borrar un ítem marcado como procesado. Provisional 30. POR_DECIDIR. |
+| `RETENCION_MAXIMA_DIAS` | Días hasta borrar fotos y audios que nadie procesó. Provisional 180. POR_DECIDIR. Sustituye a `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS`. Si esas variables siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log. |
+| `SUPRESION_MODO` | `inmediata` (valor por defecto) borra al momento los datos de quien pide `DELETE /v1/mis-datos`. `procesado` los marca con motivo `solicitud_titular` y los borra después de `DIAS_SUPRESION`. |
+| `DIAS_SUPRESION` | Días hasta borrar una solicitud del titular en modo `procesado`. Provisional 30. Es distinto de `DIAS_TRAS_PROCESADO`. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
 | `PROXIES_DE_CONFIANZA` | IPs o redes del proxy de confianza, separadas por coma. Solo si la petición llega desde una de ellas se toma la IP del cliente de `CF-Connecting-IP` o del último salto válido de `X-Forwarded-For`. Vacío: esas cabeceras se ignoran. |
 | `OSM_API_BASE` | API para validar el token. Por defecto `https://api.openstreetmap.org`. |
@@ -69,7 +71,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `COORDINADORES` | Ids OSM autorizados a `/coordinacion`. |
 | `SESION_COORD_SECRETO` | Firma de la cookie de sesión. |
 | `COOKIE_COORD_SEGURA` | Por defecto `true`. La cookie de coordinación lleva `Secure` y caduca a las 8 horas. En pruebas locales por HTTP puede ponerse `false`. |
-| `RESPALDO_CONSERVAR` | Cuántas copias cifradas se conservan. Por defecto 7. Al respaldar se borran las más viejas. |
+| `RESPALDO_CONSERVAR` | Cuántas copias cifradas se conservan. Por defecto 7. Al respaldar se borran las más viejas. Un dato borrado sigue en las copias hasta esa rotación. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. |
 | `RUTA_DATOS` | Raíz del volumen. Por defecto `/datos`. |
 | `RESPALDO_DESTINO` | Directorio de copias. |
 | `RESPALDO_CLAVE` | Identidad age (`AGE-SECRET-KEY-...`) o destinatario `age1...`. Nunca se registra. |
@@ -88,7 +90,7 @@ Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el to
 - `POST /v1/audios` recibe el archivo y metadatos en `multipart/form-data`. Exige aceptación vigente, no revocada y con `autoriza_audio` verdadero; si falta, 403. También exige `autoriza_guardar` verdadero. Solo acepta Ogg Opus o MP4 AAC, comprobado por el contenido y no por el nombre. El original solo existe en cuarentena. Se miden tamaño y duración real, se quitan metadatos del contenedor y se borra el temporal.
 - `DELETE /v1/fotos/{id}` borra la foto del dueño. Otro usuario recibe 404.
 - `DELETE /v1/audios/{id}` borra el audio o la transcripción del dueño. Otro usuario recibe 404.
-- `DELETE /v1/mis-datos` borra las fotos y los audios del usuario y marca sus aceptaciones como revocadas. Las filas de aceptación se conservan.
+- `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios y transcripciones al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
 
 Campos de la subida de foto: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
 
@@ -98,9 +100,11 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 ## Coordinación
 
-`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y los borrados son `POST` con un token anti-CSRF.
+`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
-La página permite filtrar por fecha y por rectángulo, ver la foto difuminada, oír el audio o leer el texto, borrar una foto o un audio, borrar los datos de un usuario con confirmación y descargar un ZIP para JOSM. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
+Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado.
+
+La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario. `publicada_en` solo se registra; este servidor no publica nada.
 
 El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no crea esa aplicación.
 
@@ -124,17 +128,19 @@ Límites conocidos:
 
 ## Transcripción de notas de voz
 
-En `solo_texto` el servidor transcribe con un modelo local y gratuito que corre en CPU: **Systran/faster-whisper-tiny**, conversión CTranslate2 de Whisper tiny, 39 millones de parámetros, licencia MIT. Los cuatro archivos (`config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`) suman 78 203 619 bytes, unos 75 MiB. Se eligió porque es pequeño, multilingüe (incluye español), no pide GPU ni un servicio de pago, y la licencia MIT puede convivir con este repositorio GPL-3.0. La inferencia usa `faster-whisper` (también MIT) en CPU con cuantización int8. El audio se decodifica antes con FFmpeg. Whisper tiny es el modelo más rápido y el menos preciso de esa familia: el texto sirve para revisar el trabajo de campo, no como transcripción certificada.
+En `guardar` y en `solo_texto` el servidor transcribe con un modelo local y gratuito que corre en CPU: **Systran/faster-whisper-tiny**, conversión CTranslate2 de Whisper tiny, 39 millones de parámetros, licencia MIT. Los cuatro archivos (`config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`) suman 78 203 619 bytes, unos 75 MiB. Se eligió porque es pequeño, multilingüe (incluye español), no pide GPU ni un servicio de pago, y la licencia MIT puede convivir con este repositorio GPL-3.0. La inferencia usa `faster-whisper` (también MIT) en CPU con cuantización int8. El audio se decodifica antes con FFmpeg. Whisper tiny es el modelo más rápido y el menos preciso de esa familia: el texto sirve para revisar el trabajo de campo, no como transcripción certificada. En `guardar`, si la transcripción falla, el audio se conserva con texto vacío.
 
 Los archivos se descargan en la construcción de la imagen o con `scripts/descargar_modelos.py`, nunca durante una petición. El script comprueba tamaño y SHA-256.
 
 ## Retención
 
-El servicio `retencion` borra fotos más viejas que `RETENCION_FOTOS_DIAS`, audios y transcripciones más viejos que `RETENCION_AUDIOS_DIAS`, borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos.
+El servicio `retencion` borra cada día los ítems procesados vencidos, lo pendiente más viejo que `RETENCION_MAXIMA_DIAS` y las solicitudes vencidas. Borra el archivo, la fila y, en los audios, el texto. Si falta el archivo, borra la fila y sigue. También borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos, sin ids de usuario.
+
+Un ítem procesado se borra a los `DIAS_TRAS_PROCESADO` días de la marca. Una solicitud del titular en modo `procesado` se borra a los `DIAS_SUPRESION` días.
 
 ## Respaldo y restauración
 
-`scripts/respaldo.sh` copia la base, las fotos difuminadas y los audios guardados a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). Un dato ya borrado puede seguir en una copia anterior hasta esa rotación.
+`scripts/respaldo.sh` copia la base, las fotos difuminadas y los audios guardados a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). La rotación no cambia. Un dato ya borrado sigue en las copias hasta que esas copias rotan. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias.
 
 Restauración:
 

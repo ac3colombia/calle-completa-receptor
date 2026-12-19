@@ -34,6 +34,8 @@ def test_portada_sin_token(cliente):
     assert respuesta.headers["content-type"].startswith("text/html")
     assert "Receptor de Calle Completa" in respuesta.text
     assert "contacto@ac3.org.co" in respuesta.text
+    assert "180" in respuesta.text
+    assert "30" in respuesta.text
 
 
 def test_portada_no_filtra_datos_guardados(cliente):

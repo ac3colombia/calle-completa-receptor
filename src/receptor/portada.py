@@ -35,8 +35,10 @@ def pagina_portada(request: Request):
         "portada.html",
         {
             "version": config.version,
-            "retencion_fotos_dias": config.retencion_fotos_dias,
-            "retencion_audios_dias": config.retencion_audios_dias,
+            "dias_tras_procesado": config.dias_tras_procesado,
+            "retencion_maxima_dias": config.retencion_maxima_dias,
+            "dias_supresion": config.dias_supresion,
+            "supresion_modo": config.supresion_modo,
             "audio_modo": config.audio_modo,
             "texto_aceptacion_version": config.texto_aceptacion_version,
         },

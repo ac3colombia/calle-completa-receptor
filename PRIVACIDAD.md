@@ -88,8 +88,8 @@ El audio puede contener la voz de la persona y de quien esté cerca. Por eso pid
 - Plazo definitivo de `RETENCION_FOTOS_DIAS`.
 - Plazo definitivo de `RETENCION_AUDIOS_DIAS`.
 - Valor definitivo de `AUDIO_MODO` (`guardar` o `solo_texto`).
-- Topes definitivos de `MAX_AUDIO_KB`, `MAX_AUDIO_SEGUNDOS` y `MAX_AUDIOS_DIA`. Hoy los provisionales son 500, 60 y 100.
-- Valor de `MAX_GB`.
+- Topes definitivos de `MAX_AUDIO_KB`, `MAX_AUDIO_SEGUNDOS` y `MAX_AUDIOS_DIA`. Hoy los provisionales son 500, 60 y 1000.
+- Valor definitivo de `MAX_GB`. Hoy el valor por defecto es 20.
 - Número definitivo del límite por IP. Hoy el valor provisional es 60 peticiones por minuto.
 - Texto legal de la aceptación, aviso de la Ley 1581, responsable del tratamiento y canal de derechos.
 - Lista inicial de `COORDINADORES`.

@@ -35,7 +35,12 @@ CREATE TABLE IF NOT EXISTS fotos (
     id_objeto TEXT NOT NULL,
     respuesta TEXT NOT NULL,
     regiones_difuminadas INTEGER NOT NULL,
-    guardado_en TEXT NOT NULL
+    guardado_en TEXT NOT NULL,
+    procesado_en TEXT,
+    procesado_por INTEGER,
+    motivo_procesado TEXT,
+    difuminado_ok INTEGER,
+    publicada_en TEXT
 );
 
 CREATE TABLE IF NOT EXISTS auditoria (
@@ -60,7 +65,10 @@ CREATE TABLE IF NOT EXISTS audios (
     id_objeto TEXT,
     formato TEXT NOT NULL,
     duracion_segundos REAL NOT NULL,
-    guardado_en TEXT NOT NULL
+    guardado_en TEXT NOT NULL,
+    procesado_en TEXT,
+    procesado_por INTEGER,
+    motivo_procesado TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_aceptaciones_usuario ON aceptaciones (osm_id, fecha_utc);
@@ -90,6 +98,11 @@ def _columnas(conexion: sqlite3.Connection, tabla: str) -> set[str]:
     return {fila[1] for fila in conexion.execute(f"PRAGMA table_info({tabla})")}
 
 
+def _agregar_columna(conexion: sqlite3.Connection, tabla: str, columna: str, definicion: str) -> None:
+    if columna not in _columnas(conexion, tabla):
+        conexion.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion}")
+
+
 def migrar(conexion: sqlite3.Connection) -> None:
     """Add columns that older databases do not have. Existing rows stay valid."""
     if "autoriza_audio" not in _columnas(conexion, "aceptaciones"):
@@ -97,7 +110,14 @@ def migrar(conexion: sqlite3.Connection) -> None:
         conexion.execute(
             "ALTER TABLE aceptaciones ADD COLUMN autoriza_audio INTEGER NOT NULL DEFAULT 0"
         )
-        conexion.commit()
+    # Null procesado_en means the row is still pending. Existing rows stay pending.
+    for tabla in ("fotos", "audios"):
+        _agregar_columna(conexion, tabla, "procesado_en", "TEXT")
+        _agregar_columna(conexion, tabla, "procesado_por", "INTEGER")
+        _agregar_columna(conexion, tabla, "motivo_procesado", "TEXT")
+    _agregar_columna(conexion, "fotos", "difuminado_ok", "INTEGER")
+    _agregar_columna(conexion, "fotos", "publicada_en", "TEXT")
+    conexion.commit()
 
 
 def inicializar(config: Config) -> sqlite3.Connection:

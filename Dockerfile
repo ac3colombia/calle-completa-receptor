@@ -9,9 +9,16 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY scripts/descargar_modelos.py scripts/descargar_modelos.py
+COPY modelos/manifiesto.json modelos/manifiesto.json
+COPY licencias licencias
+# Download and pin models at image build, never during a request.
+RUN python scripts/descargar_modelos.py --destino /modelos
+
 COPY src src
 
 ENV PYTHONPATH=/app/src
+ENV MODELOS_DIR=/modelos
 ENV RUTA_DATOS=/datos
 
 EXPOSE 8000

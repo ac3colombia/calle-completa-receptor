@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import sqlite3
 import time
 import zipfile
@@ -313,6 +314,13 @@ def _entrar_coord(cliente, codigo: str):
     return cliente.get(f"/coordinacion/retorno?code={codigo}&state={estado}", follow_redirects=False)
 
 
+def _csrf(cliente) -> str:
+    pagina = cliente.get("/coordinacion")
+    hallado = re.search(r'name="csrf" value="([^"]+)"', pagina.text)
+    assert hallado, pagina.text
+    return hallado.group(1)
+
+
 def test_no_coordinador_no_entra(cliente):
     respuesta = _entrar_coord(cliente, "codigo-ajeno")
     assert respuesta.status_code == 403
@@ -345,13 +353,18 @@ def test_filtro_borrado_zip_y_auditoria(cliente):
         assert exif["GPS"]
         assert piexif.GPSIFD.GPSLatitude in exif["GPS"]
         assert piexif.GPSIFD.GPSImgDirection in exif["GPS"]
-    borrado = cliente.post(f"/coordinacion/fotos/{foto_id}/borrar", follow_redirects=False)
+    csrf = _csrf(cliente)
+    borrado = cliente.post(
+        f"/coordinacion/fotos/{foto_id}/borrar",
+        data={"csrf": csrf},
+        follow_redirects=False,
+    )
     assert borrado.status_code == 303
     aceptar(cliente, token="token-usuario-dos")
     subir(cliente, token="token-usuario-dos")
     baja = cliente.post(
         "/coordinacion/usuarios/borrar",
-        data={"osm_id": "202", "confirmar": "si"},
+        data={"osm_id": "202", "confirmar": "si", "csrf": csrf},
         follow_redirects=False,
     )
     assert baja.status_code == 303

@@ -55,6 +55,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("OSM_OAUTH_REDIRECT_URI", "http://testserver/coordinacion/retorno")
     monkeypatch.setenv("COORDINADORES", "303")
     monkeypatch.setenv("SESION_COORD_SECRETO", "secreto-sesion-prueba")
+    monkeypatch.setenv("COOKIE_COORD_SEGURA", "false")
     monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir")
     monkeypatch.setenv("USUARIOS_PERMITIDOS", "")
     monkeypatch.setenv("MODO_ABIERTO", "true")
@@ -76,6 +77,7 @@ def entorno(tmp_path, monkeypatch):
         osm_oauth_redirect_uri="http://testserver/coordinacion/retorno",
         coordinadores=frozenset({303}),
         sesion_coord_secreto="secreto-sesion-prueba",
+        cookie_coord_segura=False,
         ruta_datos=str(datos),
         respaldo_destino=str(tmp_path / "respaldos"),
         respaldo_clave="AGE-SECRET-KEY-PRUEBA-NO-REAL",

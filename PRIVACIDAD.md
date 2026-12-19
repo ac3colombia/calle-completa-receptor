@@ -40,6 +40,8 @@ Las fotos difuminadas sirven para revisar el trabajo de campo de Calle Completa 
 
 `RETENCION_FOTOS_DIAS` tiene un valor provisional de 365 días. Ese plazo sigue POR_DECIDIR. Pasado el plazo, el trabajo diario borra la foto y su archivo.
 
+Los respaldos cifran la base y las fotos difuminadas. Una foto o un dato borrado puede seguir en copias anteriores hasta que esas copias se rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. Al crear un respaldo nuevo, `scripts/respaldo.sh` borra las copias que sobran.
+
 Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
 
 ## Quién puede verlo

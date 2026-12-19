@@ -63,6 +63,8 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `OSM_OAUTH_REDIRECT_URI` | URL de retorno. |
 | `COORDINADORES` | Ids OSM autorizados a `/coordinacion`. |
 | `SESION_COORD_SECRETO` | Firma de la cookie de sesión. |
+| `COOKIE_COORD_SEGURA` | Por defecto `true`. La cookie de coordinación lleva `Secure` y caduca a las 8 horas. En pruebas locales por HTTP puede ponerse `false`. |
+| `RESPALDO_CONSERVAR` | Cuántas copias cifradas se conservan. Por defecto 7. Al respaldar se borran las más viejas. |
 | `RUTA_DATOS` | Raíz del volumen. Por defecto `/datos`. |
 | `RESPALDO_DESTINO` | Directorio de copias. |
 | `RESPALDO_CLAVE` | Identidad age (`AGE-SECRET-KEY-...`) o destinatario `age1...`. Nunca se registra. |
@@ -87,7 +89,7 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 ## Coordinación
 
-`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco. El token de esa sesión vive solo en memoria. Si el proceso reinicia, hay que volver a entrar.
+`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y los borrados son `POST` con un token anti-CSRF.
 
 La página permite filtrar por fecha y por rectángulo, ver la foto difuminada, borrar una foto, borrar los datos de un usuario con confirmación y descargar un ZIP para JOSM. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, y `fotos.txt`. No incluye originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
 
@@ -117,7 +119,7 @@ El servicio `retencion` borra fotos más viejas que `RETENCION_FOTOS_DIAS`, borr
 
 ## Respaldo y restauración
 
-`scripts/respaldo.sh` copia la base y las fotos difuminadas a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida.
+`scripts/respaldo.sh` copia la base y las fotos difuminadas a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). Un dato ya borrado puede seguir en una copia anterior hasta esa rotación.
 
 Restauración:
 

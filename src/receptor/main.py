@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import FastAPI
@@ -32,7 +33,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.cache_identidad = CacheIdentidad()
     app.state.limite_ip = LimiteIP()
     app.state.sesiones_coord = {}
-    app.state.oauth_estados = set()
+    app.state.oauth_estados = {}
+    app.state.db_lock = asyncio.Lock()
 
     @app.get("/salud")
     def salud() -> dict:
@@ -51,6 +53,12 @@ def crear_app(config: Config | None = None) -> FastAPI:
         if request.url.path.startswith("/coordinacion"):
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
         return respuesta
+
+    @app.middleware("http")
+    async def serializar_sqlite(request, call_next):
+        # One writer at a time on the shared SQLite connection.
+        async with request.app.state.db_lock:
+            return await call_next(request)
 
     return app
 

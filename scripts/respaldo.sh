@@ -51,6 +51,28 @@ case "$RESPALDO_CLAVE" in
     ;;
 esac
 
+# Keep only the newest RESPALDO_CONSERVAR archives. Deleted live data can remain
+# in older copies until this rotation removes them.
+conservar="${RESPALDO_CONSERVAR:-7}"
+case "$conservar" in
+  ''|*[!0-9]*)
+    echo "RESPALDO_CONSERVAR debe ser un entero mayor o igual que 1." >&2
+    exit 1
+    ;;
+esac
+if [ "$conservar" -lt 1 ]; then
+  echo "RESPALDO_CONSERVAR debe ser un entero mayor o igual que 1." >&2
+  exit 1
+fi
+# List newest first, then drop everything after the keep count.
+# shellcheck disable=SC2012
+sobrantes=$(ls -1t "$RESPALDO_DESTINO"/respaldo-*.tar.age 2>/dev/null | tail -n +"$((conservar + 1))" || true)
+if [ -n "$sobrantes" ]; then
+  printf '%s\n' "$sobrantes" | while IFS= read -r viejo; do
+    [ -n "$viejo" ] && rm -f "$viejo"
+  done
+fi
+
 echo "Respaldo escrito."
 # Restore, without printing the key:
 # 1. age --decrypt -i identidad.txt -o respaldo.tar respaldo-....tar.age

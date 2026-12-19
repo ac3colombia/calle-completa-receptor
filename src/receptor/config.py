@@ -66,6 +66,7 @@ class Config:
     osm_oauth_redirect_uri: str
     coordinadores: frozenset[int]
     sesion_coord_secreto: str
+    cookie_coord_segura: bool
     ruta_datos: str
     respaldo_destino: str
     respaldo_clave: str
@@ -126,6 +127,7 @@ def cargar_config() -> Config:
         osm_oauth_redirect_uri=_texto("OSM_OAUTH_REDIRECT_URI"),
         coordinadores=_lista_ids("COORDINADORES"),
         sesion_coord_secreto=_texto("SESION_COORD_SECRETO"),
+        cookie_coord_segura=_verdadero("COOKIE_COORD_SEGURA", True),
         ruta_datos=ruta_datos,
         respaldo_destino=_texto("RESPALDO_DESTINO"),
         respaldo_clave=_texto("RESPALDO_CLAVE"),

@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from receptor.identidad import Identidad, resolver_identidad
+from receptor.identidad import Identidad
+from receptor.limites import identidad_api
 
 router = APIRouter()
 
@@ -62,7 +63,7 @@ def fila_publica(fila) -> dict:
 def crear_aceptacion(
     cuerpo: AceptacionEntrada,
     request: Request,
-    identidad: Identidad = Depends(resolver_identidad),
+    identidad: Identidad = Depends(identidad_api),
 ) -> dict:
     config = request.app.state.config
     if cuerpo.version_texto != config.texto_aceptacion_version:
@@ -98,7 +99,7 @@ def crear_aceptacion(
 @router.get("/v1/aceptaciones/mia")
 def mi_aceptacion(
     request: Request,
-    identidad: Identidad = Depends(resolver_identidad),
+    identidad: Identidad = Depends(identidad_api),
 ) -> dict:
     fila = ultima_aceptacion(request.app.state.db, identidad.osm_id)
     if fila is None:

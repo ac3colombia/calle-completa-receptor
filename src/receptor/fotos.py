@@ -13,7 +13,8 @@ from PIL import Image
 
 from receptor.aceptaciones import aceptacion_vigente
 from receptor.difuminar import ErrorDifuminado, difuminar
-from receptor.identidad import Identidad, resolver_identidad
+from receptor.identidad import Identidad
+from receptor.limites import comprobar_tope_diario, comprobar_tope_disco, identidad_api
 
 log = logging.getLogger("receptor")
 router = APIRouter()
@@ -64,7 +65,7 @@ def _quitar_metadatos(origen: str, destino: str, fecha: str) -> None:
 @router.post("/v1/fotos")
 async def subir_foto(
     request: Request,
-    identidad: Identidad = Depends(resolver_identidad),
+    identidad: Identidad = Depends(identidad_api),
     archivo: UploadFile = File(...),
     lat: float = Form(...),
     lon: float = Form(...),
@@ -91,6 +92,8 @@ async def subir_foto(
         raise HTTPException(status_code=413, detail="La foto supera el tamaño máximo permitido.")
     if not contenido.startswith(JPEG_MAGIA):
         raise HTTPException(status_code=400, detail="El archivo debe ser un JPEG.")
+    comprobar_tope_diario(request.app.state.db, config, identidad.osm_id)
+    comprobar_tope_disco(config, len(contenido))
 
     trabajo = os.path.join(config.ruta_cuarentena, uuid.uuid4().hex)
     os.makedirs(trabajo, exist_ok=False)
@@ -107,6 +110,9 @@ async def subir_foto(
             raise HTTPException(status_code=400, detail="El archivo debe ser un JPEG.")
         try:
             informe = difuminar(trabajo_limpio, salida)
+            comprobar_tope_disco(config, os.path.getsize(salida))
+        except HTTPException:
+            raise
         except ErrorDifuminado:
             log.warning("blur_failed")
             raise HTTPException(
@@ -179,7 +185,7 @@ def revocar_aceptaciones(conexion, osm_id: int) -> None:
 def borrar_foto(
     foto_id: int,
     request: Request,
-    identidad: Identidad = Depends(resolver_identidad),
+    identidad: Identidad = Depends(identidad_api),
 ) -> dict:
     conexion = request.app.state.db
     fila = conexion.execute(
@@ -199,7 +205,7 @@ def borrar_foto(
 @router.delete("/v1/mis-datos")
 def borrar_mis_datos(
     request: Request,
-    identidad: Identidad = Depends(resolver_identidad),
+    identidad: Identidad = Depends(identidad_api),
 ) -> dict:
     conexion = request.app.state.db
     borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)

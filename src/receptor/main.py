@@ -11,6 +11,7 @@ from receptor.config import Config, cargar_config
 from receptor.db import espacio_usado_bytes, inicializar
 from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
+from receptor.limites import LimiteIP
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("receptor")
@@ -22,6 +23,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.config = config
     app.state.db = inicializar(config)
     app.state.cache_identidad = CacheIdentidad()
+    app.state.limite_ip = LimiteIP()
 
     @app.get("/salud")
     def salud() -> dict:

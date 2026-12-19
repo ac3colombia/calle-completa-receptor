@@ -128,7 +128,7 @@ def cargar_config() -> Config:
         max_fotos_dia=_entero("MAX_FOTOS_DIA", 300),
         max_audio_kb=_entero("MAX_AUDIO_KB", 500),
         max_audio_segundos=_entero("MAX_AUDIO_SEGUNDOS", 60),
-        max_audios_dia=_entero("MAX_AUDIOS_DIA", 100),
+        max_audios_dia=_entero("MAX_AUDIOS_DIA", 1000),
         audio_modo=audio_modo,
         max_gb=max_gb,
         usuarios_permitidos=usuarios_permitidos,

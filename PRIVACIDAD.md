@@ -27,9 +27,9 @@ Cuando se acepta una foto, el servicio guarda solo el JPEG ya difuminado y, en l
 
 Cuando se acepta una nota de voz, el servicio guarda en la base el id, el id y el nombre de usuario OSM, latitud, longitud, fecha, tipo e id de objeto OSM si vinieron, formato, duración, fecha de guardado y el mismo estado pendiente o procesado. Según `AUDIO_MODO`:
 
-- `guardar` conserva el audio ya sin metadatos del contenedor y guarda también el texto transcrito. Si la transcripción falla, conserva el audio con texto vacío.
+- `guardar` es el valor por defecto: conserva el audio ya sin metadatos del contenedor y guarda también el texto transcrito. Si la transcripción falla, conserva el audio con texto vacío.
 - `solo_texto` guarda solo el texto transcrito en el servidor y borra el audio en la misma operación.
-- `POR_DECIDIR` es el valor por defecto: el servicio rechaza la subida y no guarda nada.
+- `POR_DECIDIR` sigue siendo una opción explícita: el servicio rechaza la subida y no guarda nada.
 
 Procesado significa que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita. Los motivos son `uso_terminado`, `solicitud_titular` y `difuminado_deficiente`.
 
@@ -66,7 +66,7 @@ Si el coordinador indica que el difuminado no quedó bien, la imagen se borra en
 
 `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS` ya no se usan. Si siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log.
 
-Los respaldos cifran la base, las fotos difuminadas y los audios guardados. Un dato borrado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia.
+Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios ni transcripciones. Un dato de aceptación borrado o revocado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
 
 Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
 
@@ -92,14 +92,14 @@ Antes de guardar, el servicio difumina caras y placas detectadas. La detección 
 
 El audio puede contener la voz de la persona y de quien esté cerca. Por eso pide un consentimiento aparte. En `guardar`, un coordinador puede oír el archivo ya sin metadatos del contenedor y leer el texto. En `solo_texto`, solo queda el texto. El audio y el texto siguen el mismo estado y los mismos plazos que las fotos. La transcripción usa un modelo local en CPU; el audio no se envía a un servicio externo.
 
-`AUDIO_MODO` sigue en `POR_DECIDIR` hasta que se elija `guardar` o `solo_texto`. Mientras tanto el servicio no acepta audios.
+`AUDIO_MODO` por defecto es `guardar`: el servicio recibe notas de voz, conserva el archivo y guarda la transcripción. `POR_DECIDIR` puede elegirse de forma explícita; en ese caso el servicio no acepta audios.
 
 ## Puntos que siguen POR_DECIDIR
 
 - Plazo definitivo de `DIAS_TRAS_PROCESADO`. Hoy el valor provisional es 30.
 - Plazo definitivo de `RETENCION_MAXIMA_DIAS`. Hoy el valor provisional es 180.
 - Plazo definitivo de `DIAS_SUPRESION` y modo definitivo de `SUPRESION_MODO`. Hoy el modo por defecto es `inmediata` y el plazo provisional es 30.
-- Valor definitivo de `AUDIO_MODO` (`guardar` o `solo_texto`).
+- Valor definitivo de `AUDIO_MODO` si más adelante se elige `solo_texto` o `POR_DECIDIR`. Hoy el valor por defecto es `guardar`.
 - Topes definitivos de `MAX_AUDIO_KB`, `MAX_AUDIO_SEGUNDOS` y `MAX_AUDIOS_DIA`. Hoy los provisionales son 500, 60 y 1000.
 - Valor definitivo de `MAX_GB`. Hoy el valor por defecto es 20.
 - Número definitivo del límite por IP. Hoy el valor provisional es 60 peticiones por minuto.

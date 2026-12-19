@@ -53,7 +53,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_AUDIO_KB` | Tope del archivo de audio. Por defecto 500. |
 | `MAX_AUDIO_SEGUNDOS` | Tope de duración real, medida al decodificar. Por defecto 60. |
 | `MAX_AUDIOS_DIA` | Tope de audios aceptados por usuario y por día. Por defecto 1000. El día se corta en America/Bogota. |
-| `AUDIO_MODO` | `POR_DECIDIR` (valor por defecto), `guardar` o `solo_texto`. Con `POR_DECIDIR` el servicio rechaza las subidas de audio: no adivina el modo. `guardar` conserva el audio ya sin metadatos y también guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla en `solo_texto`, no queda ni audio ni fila. |
+| `AUDIO_MODO` | `guardar` (valor por defecto), `solo_texto` o `POR_DECIDIR`. `guardar` conserva el audio ya sin metadatos y también guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla en `solo_texto`, no queda ni audio ni fila. `POR_DECIDIR` sigue siendo una opción explícita: el servicio rechaza las subidas de audio. |
 | `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
@@ -87,7 +87,7 @@ Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el to
 - `POST /v1/aceptaciones` con `{version_texto, version_app}` y, si corresponde, `autoriza_audio`. Guarda id OSM, nombre de usuario, fecha UTC y ambas versiones. Un usuario puede tener varias aceptaciones. Si `version_texto` no es la vigente, se rechaza. Las filas anteriores a este campo quedan con `autoriza_audio` falso: siguen valiendo para fotos y no autorizan audios.
 - `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente, incluido `autoriza_audio`.
 - `POST /v1/fotos` recibe JPEG y metadatos en `multipart/form-data`. Exige aceptación vigente y no revocada, y `autoriza_guardar` verdadero. El original solo existe en cuarentena. Si el difuminado falla, se borra todo lo de esa subida.
-- `POST /v1/audios` recibe el archivo y metadatos en `multipart/form-data`. Exige aceptación vigente, no revocada y con `autoriza_audio` verdadero; si falta, 403. También exige `autoriza_guardar` verdadero. Solo acepta Ogg Opus o MP4 AAC, comprobado por el contenido y no por el nombre. El original solo existe en cuarentena. Se miden tamaño y duración real, se quitan metadatos del contenedor y se borra el temporal.
+- `POST /v1/audios` recibe el archivo y metadatos en `multipart/form-data`. Con el valor por defecto `AUDIO_MODO=guardar` conserva el audio y guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. Exige aceptación vigente, no revocada y con `autoriza_audio` verdadero; si falta, 403. También exige `autoriza_guardar` verdadero. Solo acepta Ogg Opus o MP4 AAC, comprobado por el contenido y no por el nombre. El original solo existe en cuarentena. Se miden tamaño y duración real, se quitan metadatos del contenedor y se borra el temporal.
 - `DELETE /v1/fotos/{id}` borra la foto del dueño. Otro usuario recibe 404.
 - `DELETE /v1/audios/{id}` borra el audio o la transcripción del dueño. Otro usuario recibe 404.
 - `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios y transcripciones al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
@@ -140,13 +140,13 @@ Un ítem procesado se borra a los `DIAS_TRAS_PROCESADO` días de la marca. Una s
 
 ## Respaldo y restauración
 
-`scripts/respaldo.sh` copia la base, las fotos difuminadas y los audios guardados a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). La rotación no cambia. Un dato ya borrado sigue en las copias hasta que esas copias rotan. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias.
+`scripts/respaldo.sh` copia solo las aceptaciones a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No incluye fotos, audios, transcripciones, bitácora ni cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). La rotación no cambia. Un dato ya borrado sigue en las copias hasta que esas copias rotan. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
 
 Restauración:
 
 1. Descifrar: `age --decrypt -i identidad.txt -o respaldo.tar respaldo-….tar.age`. Si `RESPALDO_CLAVE` es la identidad `AGE-SECRET-KEY-...`, esa misma identidad descifra. Si es un destinatario `age1...`, use el archivo de identidad correspondiente, guardado fuera del repositorio.
 2. Parar `web` y `retencion`.
-3. Reemplazar `receptor.sqlite` y los directorios `fotos` y `audios` dentro de `RUTA_DATOS` con el contenido del archivo.
+3. Restaurar solo la tabla `aceptaciones` desde `receptor.sqlite` del archivo. Las fotos y los audios no están en el respaldo.
 4. Arrancar de nuevo.
 5. Comprobar `GET /salud`.
 

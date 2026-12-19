@@ -17,6 +17,7 @@
     <button type="submit">Filtrar</button>
   </form>
   <p><a href="/coordinacion/josm.zip?{{ consulta }}">Descargar ZIP para JOSM</a></p>
+  <h2>Fotos</h2>
   <ul>
     {% if fotos %}
       {% for foto in fotos %}
@@ -30,10 +31,24 @@
       <li>No hay fotos con ese filtro.</li>
     {% endif %}
   </ul>
+  <h2>Audios</h2>
+  <ul>
+    {% if audios %}
+      {% for audio in audios %}
+      <li>
+        Audio {{ audio.id }} · id OSM {{ audio.osm_id }} ·
+        {{ audio.fecha }} · {{ audio.lat }}, {{ audio.lon }} ·
+        <a href="/coordinacion/audios/{{ audio.id }}">ver</a>
+      </li>
+      {% endfor %}
+    {% else %}
+      <li>No hay audios con ese filtro.</li>
+    {% endif %}
+  </ul>
   <form method="post" action="/coordinacion/usuarios/borrar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Id OSM del usuario <input name="osm_id" required></label>
-    <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y la revocación de sus aceptaciones</label>
+    <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y audios y la revocación de sus aceptaciones</label>
     <button type="submit">Borrar datos del usuario</button>
   </form>
   <form method="post" action="/coordinacion/salir">

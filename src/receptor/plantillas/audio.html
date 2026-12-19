@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Audio {{ audio.id }}</title>
+</head>
+<body>
+  <p>Id OSM del coordinador: {{ osm_id }}</p>
+  <p>Audio {{ audio.id }} · id OSM {{ audio.osm_id }}</p>
+  <p>Fecha: {{ audio.fecha }}</p>
+  <p>Posición: {{ audio.lat }}, {{ audio.lon }}</p>
+  <p>Objeto: {{ audio.tipo_objeto or "sin dato" }} {{ audio.id_objeto or "" }}</p>
+  <p>Formato: {{ audio.formato }}</p>
+  <p>Duración: {{ audio.duracion_segundos }} s</p>
+  {% if audio.tiene_archivo %}
+  <p><audio controls src="/coordinacion/audios/{{ audio.id }}/archivo"></audio></p>
+  {% endif %}
+  {% if audio.texto %}
+  <p>Texto: {{ audio.texto }}</p>
+  {% else %}
+  <p>Texto: sin transcripción</p>
+  {% endif %}
+  <form method="post" action="/coordinacion/audios/{{ audio.id }}/borrar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Borrar este audio</button>
+  </form>
+  <p><a href="/coordinacion">Volver</a></p>
+</body>
+</html>

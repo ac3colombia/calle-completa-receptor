@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    env_file: .env
+    volumes:
+      - datos:/datos
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  datos:

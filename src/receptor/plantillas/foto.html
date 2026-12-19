@@ -14,11 +14,47 @@
   <p>Objeto: {{ foto.tipo_objeto }} {{ foto.id_objeto }}</p>
   <p>Respuesta: {{ foto.respuesta }}</p>
   <p>Regiones difuminadas: {{ foto.regiones_difuminadas }}</p>
+  <p>Estado: {{ foto.estado }}</p>
+  <p>Fecha de borrado: {{ foto.fecha_borrado }}</p>
+  {% if foto.motivo_procesado %}
+  <p>Motivo: {{ foto.motivo_procesado }}</p>
+  {% endif %}
+  {% if foto.publicada_en %}
+  <p>Publicada en: {{ foto.publicada_en }}</p>
+  {% endif %}
+  {% if foto.tiene_imagen %}
   <p><img src="/coordinacion/fotos/{{ foto.id }}/imagen" alt="Foto difuminada"></p>
-  <form method="post" action="/coordinacion/fotos/{{ foto.id }}/borrar">
+  {% else %}
+  <p>La imagen ya no está disponible.</p>
+  {% endif %}
+  {% if foto.estado == "pendiente" %}
+  <form method="post" action="/coordinacion/fotos/{{ foto.id }}/difuminado">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit">Borrar esta foto</button>
+    <fieldset>
+      <legend>¿El difuminado quedó bien?</legend>
+      <label><input type="radio" name="difuminado_ok" value="si" {% if foto.difuminado_ok == 1 %}checked{% endif %} required> Sí</label>
+      <label><input type="radio" name="difuminado_ok" value="no" required> No</label>
+    </fieldset>
+    <button type="submit">Guardar respuesta</button>
   </form>
+  <form method="post" action="/coordinacion/fotos/{{ foto.id }}/procesar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if foto.difuminado_ok is none %}
+    <fieldset>
+      <legend>¿El difuminado quedó bien?</legend>
+      <label><input type="radio" name="difuminado_ok" value="si" required> Sí</label>
+      <label><input type="radio" name="difuminado_ok" value="no" required> No</label>
+    </fieldset>
+    {% endif %}
+    <button type="submit">Terminé de usar</button>
+  </form>
+  {% endif %}
+  {% if foto.puede_deshacer %}
+  <form method="post" action="/coordinacion/fotos/{{ foto.id }}/deshacer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Deshacer</button>
+  </form>
+  {% endif %}
   <p><a href="/coordinacion">Volver</a></p>
 </body>
 </html>

@@ -12,6 +12,11 @@
   <p>Objeto: {{ audio.tipo_objeto or "sin dato" }} {{ audio.id_objeto or "" }}</p>
   <p>Formato: {{ audio.formato }}</p>
   <p>Duración: {{ audio.duracion_segundos }} s</p>
+  <p>Estado: {{ audio.estado }}</p>
+  <p>Fecha de borrado: {{ audio.fecha_borrado }}</p>
+  {% if audio.motivo_procesado %}
+  <p>Motivo: {{ audio.motivo_procesado }}</p>
+  {% endif %}
   {% if audio.tiene_archivo %}
   <p><audio controls src="/coordinacion/audios/{{ audio.id }}/archivo"></audio></p>
   {% endif %}
@@ -20,10 +25,18 @@
   {% else %}
   <p>Texto: sin transcripción</p>
   {% endif %}
-  <form method="post" action="/coordinacion/audios/{{ audio.id }}/borrar">
+  {% if audio.estado == "pendiente" %}
+  <form method="post" action="/coordinacion/audios/{{ audio.id }}/procesar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit">Borrar este audio</button>
+    <button type="submit">Terminé de usar</button>
   </form>
+  {% endif %}
+  {% if audio.puede_deshacer %}
+  <form method="post" action="/coordinacion/audios/{{ audio.id }}/deshacer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Deshacer</button>
+  </form>
+  {% endif %}
   <p><a href="/coordinacion">Volver</a></p>
 </body>
 </html>

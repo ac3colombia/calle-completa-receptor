@@ -51,18 +51,20 @@ def test_salir_y_borrados_sin_csrf_rechazados(cliente):
     salir_post = cliente.post("/coordinacion/salir", follow_redirects=False)
     assert salir_post.status_code == 403
 
-    borrar_foto = cliente.post(f"/coordinacion/fotos/{foto_id}/borrar", follow_redirects=False)
-    assert borrar_foto.status_code == 403
+    procesar_foto = cliente.post(f"/coordinacion/fotos/{foto_id}/procesar", follow_redirects=False)
+    assert procesar_foto.status_code == 403
     conexion = sqlite3.connect(cliente.entorno["config"].ruta_sqlite)
-    assert conexion.execute("SELECT COUNT(*) FROM fotos WHERE id = ?", (foto_id,)).fetchone()[0] == 1
+    conexion.row_factory = sqlite3.Row
+    fila = conexion.execute("SELECT procesado_en FROM fotos WHERE id = ?", (foto_id,)).fetchone()
+    assert fila["procesado_en"] is None
     conexion.close()
 
-    borrar_usuario = cliente.post(
-        "/coordinacion/usuarios/borrar",
+    procesar_usuario = cliente.post(
+        "/coordinacion/usuarios/procesar",
         data={"osm_id": "101", "confirmar": "si"},
         follow_redirects=False,
     )
-    assert borrar_usuario.status_code == 403
+    assert procesar_usuario.status_code == 403
 
 
 def test_token_osm_ausente_de_sesion_coordinador(cliente):

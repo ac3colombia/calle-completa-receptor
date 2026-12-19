@@ -1,0 +1,43 @@
+/* Local stylesheet for the public landing page. No remote fonts or images. */
+html {
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.5;
+  color: #1a1a1a;
+  background: #f7f6f2;
+}
+
+body {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin-bottom: 1rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin-top: 1.5rem;
+}
+
+p {
+  margin: 0.6rem 0;
+}
+
+a {
+  color: #0b4f8a;
+}
+
+.aviso {
+  border: 1px solid #8a5a00;
+  background: #fff4d6;
+  padding: 0.75rem 1rem;
+}
+
+footer {
+  margin-top: 2rem;
+  font-size: 0.95rem;
+  color: #333;
+}

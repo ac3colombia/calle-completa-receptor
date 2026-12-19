@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from receptor.aceptaciones import router as aceptaciones_router
 from receptor.config import Config, cargar_config
 from receptor.db import espacio_usado_bytes, inicializar
+from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -30,6 +31,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         }
 
     app.include_router(aceptaciones_router)
+    app.include_router(fotos_router)
     return app
 
 

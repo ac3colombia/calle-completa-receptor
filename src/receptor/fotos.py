@@ -1,0 +1,161 @@
+"""Photo upload: quarantine, metadata stripping, blur, and storage of the blurred JPEG."""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from PIL import Image
+
+from receptor.aceptaciones import aceptacion_vigente
+from receptor.difuminar import ErrorDifuminado, difuminar
+from receptor.identidad import Identidad, resolver_identidad
+
+log = logging.getLogger("receptor")
+router = APIRouter()
+
+JPEG_MAGIA = b"\xff\xd8\xff"
+
+
+def _ahora_utc() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _verdadero(valor: str | None) -> bool:
+    if valor is None:
+        return False
+    return valor.strip().lower() in {"1", "true", "verdadero", "si", "sí"}
+
+
+def _borrar_arbol(ruta: str) -> None:
+    if os.path.isdir(ruta):
+        shutil.rmtree(ruta, ignore_errors=True)
+    elif os.path.isfile(ruta):
+        try:
+            os.remove(ruta)
+        except OSError:
+            pass
+
+
+def _exigir_aceptacion(request: Request, identidad: Identidad) -> None:
+    config = request.app.state.config
+    fila = aceptacion_vigente(request.app.state.db, identidad.osm_id, config.texto_aceptacion_version)
+    if fila is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Hace falta una aceptación vigente y no revocada para guardar fotos.",
+        )
+
+
+def _quitar_metadatos(origen: str, destino: str, fecha: str) -> None:
+    """Drop EXIF and other metadata. Keep the capture date on the working file."""
+    with Image.open(origen) as imagen:
+        imagen = imagen.convert("RGB")
+        exif = Image.Exif()
+        # 36867 is DateTimeOriginal. Position and camera direction stay out of the file.
+        exif[36867] = fecha
+        imagen.save(destino, format="JPEG", quality=90, exif=exif)
+
+
+@router.post("/v1/fotos")
+async def subir_foto(
+    request: Request,
+    identidad: Identidad = Depends(resolver_identidad),
+    archivo: UploadFile = File(...),
+    lat: float = Form(...),
+    lon: float = Form(...),
+    fecha: str = Form(...),
+    tipo_pregunta: str = Form(...),
+    tipo_objeto: str = Form(...),
+    id_objeto: str = Form(...),
+    respuesta: str = Form(...),
+    autoriza_guardar: str | None = Form(None),
+    direccion_camara: float | None = Form(None),
+) -> dict:
+    config = request.app.state.config
+    _exigir_aceptacion(request, identidad)
+    if not _verdadero(autoriza_guardar):
+        raise HTTPException(status_code=400, detail="Debe autorizar el guardado de la foto.")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(status_code=400, detail="La posición no es válida.")
+    if direccion_camara is not None and not (0 <= direccion_camara < 360):
+        raise HTTPException(status_code=400, detail="La dirección de cámara no es válida.")
+
+    contenido = await archivo.read()
+    tope = config.max_foto_kb * 1024
+    if len(contenido) > tope:
+        raise HTTPException(status_code=413, detail="La foto supera el tamaño máximo permitido.")
+    if not contenido.startswith(JPEG_MAGIA):
+        raise HTTPException(status_code=400, detail="El archivo debe ser un JPEG.")
+
+    trabajo = os.path.join(config.ruta_cuarentena, uuid.uuid4().hex)
+    os.makedirs(trabajo, exist_ok=False)
+    original = os.path.join(trabajo, "original.jpg")
+    trabajo_limpio = os.path.join(trabajo, "trabajo.jpg")
+    salida = os.path.join(trabajo, "difuminada.jpg")
+    destino_final = None
+    try:
+        with open(original, "wb") as fh:
+            fh.write(contenido)
+        try:
+            _quitar_metadatos(original, trabajo_limpio, fecha)
+        except Exception:
+            raise HTTPException(status_code=400, detail="El archivo debe ser un JPEG.")
+        try:
+            informe = difuminar(trabajo_limpio, salida)
+        except ErrorDifuminado:
+            log.warning("blur_failed")
+            raise HTTPException(
+                status_code=500,
+                detail="No se pudo difuminar la foto. No se guardó ningún archivo.",
+            )
+        nombre = f"{uuid.uuid4().hex}.jpg"
+        destino_final = os.path.join(config.ruta_fotos, nombre)
+        os.replace(salida, destino_final)
+        conexion = request.app.state.db
+        cursor = conexion.execute(
+            """
+            INSERT INTO fotos (
+                osm_id, osm_usuario, ruta, lat, lon, direccion_camara, fecha,
+                tipo_pregunta, tipo_objeto, id_objeto, respuesta,
+                regiones_difuminadas, guardado_en
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                identidad.osm_id,
+                identidad.osm_usuario,
+                destino_final,
+                lat,
+                lon,
+                direccion_camara,
+                fecha,
+                tipo_pregunta,
+                tipo_objeto,
+                id_objeto,
+                respuesta,
+                int(informe["total"]),
+                _ahora_utc(),
+            ),
+        )
+        conexion.commit()
+        foto_id = int(cursor.lastrowid)
+        log.info("photo_saved id=%s regions=%s", foto_id, informe["total"])
+        return {"id": foto_id, "regiones_difuminadas": int(informe["total"])}
+    except HTTPException:
+        if destino_final and os.path.isfile(destino_final):
+            _borrar_arbol(destino_final)
+        raise
+    except Exception:
+        if destino_final and os.path.isfile(destino_final):
+            _borrar_arbol(destino_final)
+        log.warning("photo_upload_failed")
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo guardar la foto. No se conservó el original.",
+        )
+    finally:
+        _borrar_arbol(trabajo)

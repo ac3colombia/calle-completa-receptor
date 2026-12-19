@@ -357,3 +357,33 @@ async def subir_audio(
         )
     finally:
         _borrar_arbol(trabajo)
+
+
+def borrar_audios_de_usuario(conexion, osm_id: int) -> int:
+    filas = conexion.execute("SELECT id, ruta FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    for fila in filas:
+        _borrar_arbol(fila["ruta"])
+    conexion.execute("DELETE FROM audios WHERE osm_id = ?", (osm_id,))
+    conexion.commit()
+    return len(filas)
+
+
+@router.delete("/v1/audios/{audio_id}")
+def borrar_audio(
+    audio_id: int,
+    request: Request,
+    identidad: Identidad = Depends(identidad_api),
+) -> dict:
+    conexion = request.app.state.db
+    fila = conexion.execute(
+        "SELECT id, osm_id, ruta FROM audios WHERE id = ?",
+        (audio_id,),
+    ).fetchone()
+    # Another user's audio is reported as missing so foreign ids are not revealed.
+    if fila is None or int(fila["osm_id"]) != identidad.osm_id:
+        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
+    _borrar_arbol(fila["ruta"])
+    conexion.execute("DELETE FROM audios WHERE id = ?", (audio_id,))
+    conexion.commit()
+    log.info("audio_deleted id=%s", audio_id)
+    return {"borrado": True, "id": audio_id}

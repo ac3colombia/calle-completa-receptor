@@ -1,5 +1,5 @@
 #!/bin/sh
-# Encrypted backup of the SQLite database and blurred photos.
+# Encrypted backup of the SQLite database, blurred photos, and stored voice notes.
 # Reads RESPALDO_CLAVE from the environment. Does not copy quarantine.
 # The key is not passed as a visible age argument when it is an identity.
 set -eu
@@ -23,11 +23,15 @@ trabajo=$(mktemp -d)
 trap 'rm -rf "$trabajo"' EXIT
 
 mkdir -p "$trabajo/copia/fotos"
+mkdir -p "$trabajo/copia/audios"
 if [ -f "$RUTA_DATOS/receptor.sqlite" ]; then
   cp "$RUTA_DATOS/receptor.sqlite" "$trabajo/copia/receptor.sqlite"
 fi
 if [ -d "$RUTA_DATOS/fotos" ]; then
   cp -a "$RUTA_DATOS/fotos/." "$trabajo/copia/fotos/"
+fi
+if [ -d "$RUTA_DATOS/audios" ]; then
+  cp -a "$RUTA_DATOS/audios/." "$trabajo/copia/audios/"
 fi
 
 tar -C "$trabajo/copia" -cf "$trabajo/respaldo.tar" .
@@ -77,6 +81,6 @@ echo "Respaldo escrito."
 # Restore, without printing the key:
 # 1. age --decrypt -i identidad.txt -o respaldo.tar respaldo-....tar.age
 # 2. Stop the web and retention services.
-# 3. Replace RUTA_DATOS/receptor.sqlite and RUTA_DATOS/fotos with the archive contents.
+# 3. Replace RUTA_DATOS/receptor.sqlite, RUTA_DATOS/fotos and RUTA_DATOS/audios with the archive contents.
 # 4. Start the services.
 # 5. Check GET /salud.

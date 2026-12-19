@@ -4,7 +4,7 @@ Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un mome
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
-Este repositorio no incluye un servidor de mapatones. Los bocetos con IA quedan para más adelante, como otro tipo de imagen adjunta, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
+Este repositorio no incluye un servidor de mapatones. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
 
 ## Instalación local
 

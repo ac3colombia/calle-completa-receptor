@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, Request
-from fastapi.responses import Response
+from fastapi.responses import PlainTextResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from receptor.limites import comprobar_limite_ip
@@ -49,3 +49,12 @@ def hoja_estilos_portada(request: Request):
     comprobar_limite_ip(request)
     respuesta = Response(content=_HOJA_ESTILOS, media_type="text/css; charset=utf-8")
     return _cabeceras_publicas(respuesta)
+
+
+@router.get("/robots.txt")
+def robots_txt():
+    # Keep crawlers out of coordinator pages and the authenticated API.
+    return PlainTextResponse(
+        "User-agent: *\nDisallow: /coordinacion\nDisallow: /v1/\n",
+        media_type="text/plain; charset=utf-8",
+    )

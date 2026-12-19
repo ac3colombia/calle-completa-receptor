@@ -41,6 +41,8 @@ docker compose up --build
 
 Hay dos servicios que comparten el volumen `datos`: `web` y `retencion`. Un fallo del trabajo diario no tumba la API.
 
+El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina local. El acceso público es únicamente a través del túnel. No publique `8000` en todas las interfaces.
+
 ## Variables
 
 | Variable | Uso |

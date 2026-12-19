@@ -164,6 +164,15 @@ def test_solo_texto_no_deja_audio_en_disco(entorno, tmp_path, monkeypatch):
         conexion.close()
 
 
+def test_transcripcion_local_cpu(tmp_path):
+    from receptor.transcribir import transcribir
+
+    ruta = tmp_path / "muestra.ogg"
+    ogg_opus(tmp_path, nombre="muestra.ogg")
+    texto = transcribir(str(ruta))
+    assert isinstance(texto, str)
+
+
 def test_solo_texto_si_falla_no_queda_nada(entorno, tmp_path, monkeypatch):
     from receptor.transcribir import ErrorTranscripcion
 

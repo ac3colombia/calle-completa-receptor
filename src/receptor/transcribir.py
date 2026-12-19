@@ -9,8 +9,11 @@ import hashlib
 import json
 import logging
 import os
+import subprocess
 from functools import lru_cache
 from pathlib import Path
+
+import numpy as np
 
 log = logging.getLogger("receptor")
 
@@ -58,11 +61,43 @@ def _modelo():
     return WhisperModel(str(ruta), device="cpu", compute_type="int8")
 
 
+def _pcm_16k(ruta_audio: str) -> np.ndarray:
+    """Decode with ffmpeg so transcription does not depend on PyAV container quirks."""
+    try:
+        resultado = subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                ruta_audio,
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "s16le",
+                "pipe:1",
+            ],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ErrorTranscripcion("No se pudo transcribir el audio.") from exc
+    if resultado.returncode != 0 or not resultado.stdout:
+        raise ErrorTranscripcion("No se pudo transcribir el audio.")
+    muestras = np.frombuffer(resultado.stdout, dtype=np.int16).astype(np.float32)
+    return muestras / 32768.0
+
+
 def transcribir(ruta_audio: str) -> str:
     """Return the transcript text. Raises ErrorTranscripcion on any failure."""
     try:
         modelo = _modelo()
-        segmentos, _info = modelo.transcribe(ruta_audio, language="es", vad_filter=False)
+        audio = _pcm_16k(ruta_audio)
+        segmentos, _info = modelo.transcribe(audio, language="es", vad_filter=False)
         partes = [segmento.text.strip() for segmento in segmentos if segmento.text.strip()]
     except ErrorTranscripcion:
         raise

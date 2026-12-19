@@ -20,6 +20,12 @@ log = logging.getLogger("receptor")
 
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or cargar_config()
+    if not config.usuarios_permitidos and not config.modo_abierto:
+        raise RuntimeError(
+            "USUARIOS_PERMITIDOS está vacía y MODO_ABIERTO no es verdadero. "
+            "El servicio no arranca: una lista vacía ya no abre la API a cualquier "
+            "usuario de OpenStreetMap. Indique los ids permitidos o ponga MODO_ABIERTO=true."
+        )
     app = FastAPI(title="calle-completa-receptor", docs_url=None, redoc_url=None)
     app.state.config = config
     app.state.db = inicializar(config)

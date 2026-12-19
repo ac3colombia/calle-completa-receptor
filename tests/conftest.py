@@ -57,6 +57,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("SESION_COORD_SECRETO", "secreto-sesion-prueba")
     monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir")
     monkeypatch.setenv("USUARIOS_PERMITIDOS", "")
+    monkeypatch.setenv("MODO_ABIERTO", "true")
     monkeypatch.setenv("RESPALDO_CLAVE", "AGE-SECRET-KEY-PRUEBA-NO-REAL")
     config = Config(
         version="0.1.0",
@@ -64,6 +65,7 @@ def entorno(tmp_path, monkeypatch):
         max_fotos_dia=300,
         max_gb=1,
         usuarios_permitidos=frozenset(),
+        modo_abierto=True,
         retencion_fotos_dias=365,
         limite_ip_por_minuto=60,
         proxies_de_confianza=(),

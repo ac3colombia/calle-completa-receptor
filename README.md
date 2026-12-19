@@ -51,7 +51,8 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_FOTO_KB` | Tope del JPEG. Por defecto 600. |
 | `MAX_FOTOS_DIA` | Tope de fotos aceptadas por usuario y por día. Por defecto 300. El día se corta en America/Bogota. |
 | `MAX_GB` | Tope de disco de la base y de las fotos difuminadas. Obligatorio. Sin número acordado: POR_DECIDIR. Si se supera, la subida se rechaza y no se borra nada antiguo. |
-| `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Vacía: cualquier usuario OSM autenticado. |
+| `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
+| `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
 | `RETENCION_FOTOS_DIAS` | Borrado por antigüedad. Provisional 365. POR_DECIDIR. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
 | `PROXIES_DE_CONFIANZA` | IPs o redes del proxy de confianza, separadas por coma. Solo si la petición llega desde una de ellas se toma la IP del cliente de `CF-Connecting-IP` o del último salto válido de `X-Forwarded-For`. Vacío: esas cabeceras se ignoran. |

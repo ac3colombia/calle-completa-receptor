@@ -29,6 +29,13 @@ def _lista_ids(nombre: str) -> frozenset[int]:
     return frozenset(ids)
 
 
+def _verdadero(nombre: str, defecto: bool = False) -> bool:
+    bruto = _texto(nombre).lower()
+    if not bruto:
+        return defecto
+    return bruto in {"1", "true", "verdadero", "si", "sí", "yes"}
+
+
 def _lista_textos(nombre: str) -> tuple[str, ...]:
     bruto = _texto(nombre)
     if not bruto:
@@ -48,6 +55,7 @@ class Config:
     max_fotos_dia: int
     max_gb: float
     usuarios_permitidos: frozenset[int]
+    modo_abierto: bool
     retencion_fotos_dias: int
     limite_ip_por_minuto: int
     proxies_de_confianza: tuple[str, ...]
@@ -91,6 +99,14 @@ def cargar_config() -> Config:
     max_gb = float(max_gb_bruto)
     if max_gb <= 0:
         raise RuntimeError("MAX_GB debe ser un número mayor que cero.")
+    usuarios_permitidos = _lista_ids("USUARIOS_PERMITIDOS")
+    modo_abierto = _verdadero("MODO_ABIERTO", False)
+    if not usuarios_permitidos and not modo_abierto:
+        raise RuntimeError(
+            "USUARIOS_PERMITIDOS está vacía y MODO_ABIERTO no es verdadero. "
+            "El servicio no arranca: una lista vacía ya no abre la API a cualquier "
+            "usuario de OpenStreetMap. Indique los ids permitidos o ponga MODO_ABIERTO=true."
+        )
     ruta_datos = _texto("RUTA_DATOS", "/datos")
     modelos_dir = _texto("MODELOS_DIR", "/modelos")
     return Config(
@@ -98,7 +114,8 @@ def cargar_config() -> Config:
         max_foto_kb=_entero("MAX_FOTO_KB", 600),
         max_fotos_dia=_entero("MAX_FOTOS_DIA", 300),
         max_gb=max_gb,
-        usuarios_permitidos=_lista_ids("USUARIOS_PERMITIDOS"),
+        usuarios_permitidos=usuarios_permitidos,
+        modo_abierto=modo_abierto,
         retencion_fotos_dias=_entero("RETENCION_FOTOS_DIAS", 365),
         limite_ip_por_minuto=_entero("LIMITE_IP_POR_MINUTO", 60),
         proxies_de_confianza=_lista_textos("PROXIES_DE_CONFIANZA"),

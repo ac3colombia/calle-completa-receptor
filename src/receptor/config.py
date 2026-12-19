@@ -53,10 +53,15 @@ class Config:
     version: str
     max_foto_kb: int
     max_fotos_dia: int
+    max_audio_kb: int
+    max_audio_segundos: int
+    max_audios_dia: int
+    audio_modo: str
     max_gb: float
     usuarios_permitidos: frozenset[int]
     modo_abierto: bool
     retencion_fotos_dias: int
+    retencion_audios_dias: int
     limite_ip_por_minuto: int
     proxies_de_confianza: tuple[str, ...]
     osm_api_base: str
@@ -86,6 +91,10 @@ class Config:
         return os.path.join(self.ruta_datos, "fotos")
 
     @property
+    def ruta_audios(self) -> str:
+        return os.path.join(self.ruta_datos, "audios")
+
+    @property
     def user_agent(self) -> str:
         return f"CalleCompletaReceptor/{self.version}"
 
@@ -110,14 +119,22 @@ def cargar_config() -> Config:
         )
     ruta_datos = _texto("RUTA_DATOS", "/datos")
     modelos_dir = _texto("MODELOS_DIR", "/modelos")
+    audio_modo = _texto("AUDIO_MODO", "POR_DECIDIR") or "POR_DECIDIR"
+    if audio_modo not in {"POR_DECIDIR", "guardar", "solo_texto"}:
+        raise RuntimeError("AUDIO_MODO debe ser POR_DECIDIR, guardar o solo_texto.")
     return Config(
         version=version,
         max_foto_kb=_entero("MAX_FOTO_KB", 600),
         max_fotos_dia=_entero("MAX_FOTOS_DIA", 300),
+        max_audio_kb=_entero("MAX_AUDIO_KB", 500),
+        max_audio_segundos=_entero("MAX_AUDIO_SEGUNDOS", 60),
+        max_audios_dia=_entero("MAX_AUDIOS_DIA", 100),
+        audio_modo=audio_modo,
         max_gb=max_gb,
         usuarios_permitidos=usuarios_permitidos,
         modo_abierto=modo_abierto,
         retencion_fotos_dias=_entero("RETENCION_FOTOS_DIAS", 365),
+        retencion_audios_dias=_entero("RETENCION_AUDIOS_DIAS", 90),
         limite_ip_por_minuto=_entero("LIMITE_IP_POR_MINUTO", 60),
         proxies_de_confianza=_lista_textos("PROXIES_DE_CONFIANZA"),
         osm_api_base=_texto("OSM_API_BASE", "https://api.openstreetmap.org").rstrip("/"),

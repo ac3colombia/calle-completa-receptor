@@ -147,11 +147,28 @@ def comprobar_tope_diario(conexion, config: Config, osm_id: int) -> None:
         )
 
 
+def audios_hoy(conexion, osm_id: int) -> int:
+    hoy = datetime.now(BOGOTA).date()
+    filas = conexion.execute(
+        "SELECT guardado_en FROM audios WHERE osm_id = ?",
+        (osm_id,),
+    ).fetchall()
+    return sum(1 for fila in filas if _fecha_bogota(fila["guardado_en"]) == hoy)
+
+
+def comprobar_tope_diario_audios(conexion, config: Config, osm_id: int) -> None:
+    if audios_hoy(conexion, osm_id) >= config.max_audios_dia:
+        raise HTTPException(
+            status_code=429,
+            detail="Alcanzó el tope de audios de hoy. Los audios ya guardados se conservan.",
+        )
+
+
 def comprobar_tope_disco(config: Config, bytes_nuevos: int) -> None:
     usado = espacio_usado_bytes(config)
     tope = int(config.max_gb * 1024 * 1024 * 1024)
     if usado + bytes_nuevos > tope:
         raise HTTPException(
             status_code=507,
-            detail="No hay espacio suficiente para guardar otra foto. No se borró nada antiguo.",
+            detail="No hay espacio suficiente para guardar otro archivo. No se borró nada antiguo.",
         )

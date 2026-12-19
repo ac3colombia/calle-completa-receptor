@@ -54,8 +54,12 @@ def main() -> int:
     args = parser.parse_args()
     destino = Path(args.destino)
     manifiesto = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
-    for modelo in manifiesto["modelos"]:
-        ruta = destino / modelo["archivo"]
+    pendientes = [(destino, modelo) for modelo in manifiesto["modelos"]]
+    pendientes.extend(
+        (destino / "faster-whisper-tiny", modelo) for modelo in manifiesto.get("transcripcion", [])
+    )
+    for carpeta, modelo in pendientes:
+        ruta = carpeta / modelo["archivo"]
         if not args.solo_verificar:
             if ruta.exists():
                 try:

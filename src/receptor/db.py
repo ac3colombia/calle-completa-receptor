@@ -47,9 +47,27 @@ CREATE TABLE IF NOT EXISTS auditoria (
     detalle TEXT
 );
 
+CREATE TABLE IF NOT EXISTS audios (
+    id INTEGER PRIMARY KEY,
+    osm_id INTEGER NOT NULL,
+    osm_usuario TEXT NOT NULL,
+    ruta TEXT,
+    texto TEXT,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    fecha TEXT NOT NULL,
+    tipo_objeto TEXT,
+    id_objeto TEXT,
+    formato TEXT NOT NULL,
+    duracion_segundos REAL NOT NULL,
+    guardado_en TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_aceptaciones_usuario ON aceptaciones (osm_id, fecha_utc);
 CREATE INDEX IF NOT EXISTS idx_fotos_usuario ON fotos (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_fotos_guardado ON fotos (guardado_en);
+CREATE INDEX IF NOT EXISTS idx_audios_usuario ON audios (osm_id, guardado_en);
+CREATE INDEX IF NOT EXISTS idx_audios_guardado ON audios (guardado_en);
 """
 
 
@@ -57,6 +75,7 @@ def preparar_directorios(config: Config) -> None:
     os.makedirs(config.ruta_datos, exist_ok=True)
     os.makedirs(config.ruta_cuarentena, exist_ok=True)
     os.makedirs(config.ruta_fotos, exist_ok=True)
+    os.makedirs(config.ruta_audios, exist_ok=True)
 
 
 def conectar(config: Config) -> sqlite3.Connection:
@@ -104,7 +123,7 @@ def espacio_usado_bytes(config: Config) -> int:
     total = 0
     if os.path.isfile(config.ruta_sqlite):
         total += os.path.getsize(config.ruta_sqlite)
-    for raiz in (config.ruta_fotos,):
+    for raiz in (config.ruta_fotos, config.ruta_audios):
         if not os.path.isdir(raiz):
             continue
         for dirpath, _dirnames, filenames in os.walk(raiz):

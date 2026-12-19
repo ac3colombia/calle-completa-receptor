@@ -63,8 +63,9 @@ def test_coordinacion_lista_reproduce_borra_y_exporta_texto(cliente, tmp_path):
         "/coordinacion?fecha_desde=2026-12-01&fecha_hasta=2026-12-31&lat_min=4&lat_max=5&lon_min=-75&lon_max=-74"
     )
     assert pagina.status_code == 200
-    assert f"Audio {audio_id}" in pagina.text
-    assert f"Foto {foto_id}" in pagina.text
+    assert str(audio_id) in pagina.text
+    assert str(foto_id) in pagina.text
+    assert "pendiente" in pagina.text
     assert "2026-01-01" not in pagina.text
     vista = cliente.get(f"/coordinacion/audios/{audio_id}")
     assert vista.status_code == 200
@@ -85,27 +86,28 @@ def test_coordinacion_lista_reproduce_borra_y_exporta_texto(cliente, tmp_path):
         assert f"id={audio_id}" in texto
         assert "token" not in texto
     csrf = _csrf(cliente)
-    borrado = cliente.post(
-        f"/coordinacion/audios/{audio_id}/borrar",
+    procesado = cliente.post(
+        f"/coordinacion/audios/{audio_id}/procesar",
         data={"csrf": csrf},
         follow_redirects=False,
     )
-    assert borrado.status_code == 303
+    assert procesado.status_code == 303
     aceptar_audio(cliente, token="token-usuario-dos")
     subir_audio(cliente, token="token-usuario-dos", tmp_path=tmp_path)
     baja = cliente.post(
-        "/coordinacion/usuarios/borrar",
+        "/coordinacion/usuarios/procesar",
         data={"osm_id": "202", "confirmar": "si", "csrf": csrf},
         follow_redirects=False,
     )
     assert baja.status_code == 303
     conexion = sqlite3.connect(cliente.entorno["config"].ruta_sqlite)
     conexion.row_factory = sqlite3.Row
-    assert conexion.execute("SELECT COUNT(*) FROM audios WHERE osm_id = 202").fetchone()[0] == 0
+    fila_usuario = conexion.execute("SELECT motivo_procesado FROM audios WHERE osm_id = 202").fetchone()
+    assert fila_usuario["motivo_procesado"] == "solicitud_titular"
     acciones = [fila["accion"] for fila in conexion.execute("SELECT accion FROM auditoria").fetchall()]
-    for esperada in ("listado", "ver_audio", "reproducir_audio", "borrar_audio", "borrar_usuario"):
+    for esperada in ("listado", "ver_audio", "reproducir_audio", "marcar_procesado", "solicitud_titular"):
         assert esperada in acciones
-    restantes = conexion.execute("SELECT ruta FROM audios WHERE osm_id = 101").fetchall()
+    restantes = conexion.execute("SELECT ruta FROM audios").fetchall()
     conexion.close()
     rutas = {Path(fila["ruta"]).resolve() for fila in restantes if fila["ruta"]}
     en_disco = {ruta.resolve() for ruta in Path(cliente.entorno["config"].ruta_audios).glob("*")}

@@ -6,10 +6,11 @@ import argparse
 import logging
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from receptor.config import cargar_config
 from receptor.db import inicializar
+from receptor.procesado import borrar_archivo, vencio
 
 log = logging.getLogger("receptor")
 
@@ -21,43 +22,46 @@ def _mtime(ruta: str) -> float:
         return 0.0
 
 
+def _borrar_fila(conexion, tabla: str, fila) -> None:
+    borrar_archivo(fila["ruta"] if "ruta" in fila.keys() else None)
+    if tabla == "audios":
+        # The transcript lives on the same row and disappears with it.
+        conexion.execute("UPDATE audios SET texto = NULL WHERE id = ?", (fila["id"],))
+    conexion.execute(f"DELETE FROM {tabla} WHERE id = ?", (fila["id"],))
+
+
 def ejecutar(config=None, ahora: datetime | None = None) -> dict:
     config = config or cargar_config()
     ahora = ahora or datetime.now(timezone.utc)
     conexion = inicializar(config)
-    limite = ahora - timedelta(days=config.retencion_fotos_dias)
-    limite_iso = limite.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
-    filas = conexion.execute(
-        "SELECT id, ruta, guardado_en FROM fotos WHERE guardado_en < ?",
-        (limite_iso,),
-    ).fetchall()
-    borradas_edad = 0
-    for fila in filas:
-        if os.path.isfile(fila["ruta"]):
-            try:
-                os.remove(fila["ruta"])
-            except OSError:
-                pass
-        conexion.execute("DELETE FROM fotos WHERE id = ?", (fila["id"],))
-        borradas_edad += 1
+    fotos_procesadas = 0
+    fotos_pendientes = 0
+    solicitudes = 0
+    for fila in conexion.execute("SELECT * FROM fotos").fetchall():
+        if not vencio(fila, config, ahora):
+            continue
+        _borrar_fila(conexion, "fotos", fila)
+        if fila["motivo_procesado"] == "solicitud_titular":
+            solicitudes += 1
+        elif fila["procesado_en"]:
+            fotos_procesadas += 1
+        else:
+            fotos_pendientes += 1
     conexion.commit()
 
-    limite_audio = ahora - timedelta(days=config.retencion_audios_dias)
-    limite_audio_iso = limite_audio.replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    filas_audio = conexion.execute(
-        "SELECT id, ruta, guardado_en FROM audios WHERE guardado_en < ?",
-        (limite_audio_iso,),
-    ).fetchall()
-    audios_edad = 0
-    for fila in filas_audio:
-        if fila["ruta"] and os.path.isfile(fila["ruta"]):
-            try:
-                os.remove(fila["ruta"])
-            except OSError:
-                pass
-        conexion.execute("DELETE FROM audios WHERE id = ?", (fila["id"],))
-        audios_edad += 1
+    audios_procesados = 0
+    audios_pendientes = 0
+    for fila in conexion.execute("SELECT * FROM audios").fetchall():
+        if not vencio(fila, config, ahora):
+            continue
+        _borrar_fila(conexion, "audios", fila)
+        if fila["motivo_procesado"] == "solicitud_titular":
+            solicitudes += 1
+        elif fila["procesado_en"]:
+            audios_procesados += 1
+        else:
+            audios_pendientes += 1
     conexion.commit()
 
     huerfanos = 0
@@ -86,11 +90,15 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
             huerfanos += 1
 
     inconsistencias = 0
-    filas = conexion.execute("SELECT id, ruta FROM fotos").fetchall()
+    filas = conexion.execute("SELECT id, ruta, motivo_procesado FROM fotos").fetchall()
     conocidas = set()
     for fila in filas:
-        conocidas.add(os.path.abspath(fila["ruta"]))
-        if not os.path.isfile(fila["ruta"]):
+        if fila["ruta"]:
+            conocidas.add(os.path.abspath(fila["ruta"]))
+        # A poor-blur row is kept on purpose after its image file is removed.
+        if fila["motivo_procesado"] == "difuminado_deficiente":
+            continue
+        if not fila["ruta"] or not os.path.isfile(fila["ruta"]):
             conexion.execute("DELETE FROM fotos WHERE id = ?", (fila["id"],))
             inconsistencias += 1
     conexion.commit()
@@ -127,15 +135,24 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
                 inconsistencias += 1
 
     resumen = {
-        "fotos_borradas_por_antiguedad": borradas_edad,
-        "audios_borrados_por_antiguedad": audios_edad,
+        "fotos_procesadas_borradas": fotos_procesadas,
+        "fotos_pendientes_borradas": fotos_pendientes,
+        "audios_procesados_borrados": audios_procesados,
+        "audios_pendientes_borrados": audios_pendientes,
+        "solicitudes_borradas": solicitudes,
         "huerfanos_borrados": huerfanos,
         "inconsistencias": inconsistencias,
+        # Previous tests looked for these age-deletion counts.
+        "fotos_borradas_por_antiguedad": fotos_pendientes + fotos_procesadas,
+        "audios_borrados_por_antiguedad": audios_pendientes + audios_procesados,
     }
     log.info(
-        "retention photos_deleted=%s audios_deleted=%s orphans_deleted=%s inconsistencies=%s",
-        borradas_edad,
-        audios_edad,
+        "retention processed_photos=%s pending_photos=%s processed_audios=%s pending_audios=%s requests=%s orphans=%s inconsistencies=%s",
+        fotos_procesadas,
+        fotos_pendientes,
+        audios_procesados,
+        audios_pendientes,
+        solicitudes,
         huerfanos,
         inconsistencias,
     )

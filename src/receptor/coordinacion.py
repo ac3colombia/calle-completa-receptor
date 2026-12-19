@@ -19,10 +19,17 @@ from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from receptor.auditoria import registrar
-from receptor.audios import borrar_audios_de_usuario
-from receptor.fotos import borrar_fotos_de_usuario, revocar_aceptaciones
+from receptor.fotos import revocar_aceptaciones
 from receptor.identidad import Identidad, consultar_osm
 from receptor.limites import comprobar_limite_ip
+from receptor.procesado import (
+    ahora_utc,
+    deshacer,
+    estado_de,
+    fecha_borrado,
+    marcar,
+    oculto,
+)
 
 log = logging.getLogger("receptor")
 router = APIRouter()
@@ -97,6 +104,9 @@ def _filtros(request: Request) -> dict:
         if bruto is None or bruto == "":
             return None
         return float(bruto)
+    estado = q.get("estado") or None
+    if estado not in {None, "pendiente", "procesado"}:
+        estado = None
     return {
         "fecha_desde": q.get("fecha_desde") or None,
         "fecha_hasta": q.get("fecha_hasta") or None,
@@ -104,7 +114,18 @@ def _filtros(request: Request) -> dict:
         "lat_max": num("lat_max"),
         "lon_min": num("lon_min"),
         "lon_max": num("lon_max"),
+        "estado": estado,
     }
+
+
+def _filtrar_estado(sql: str, args: list, filtros: dict) -> tuple[str, list]:
+    # Holder requests stay out of every coordination surface until deletion.
+    sql += " AND (motivo_procesado IS NULL OR motivo_procesado != 'solicitud_titular')"
+    if filtros.get("estado") == "pendiente":
+        sql += " AND procesado_en IS NULL"
+    elif filtros.get("estado") == "procesado":
+        sql += " AND procesado_en IS NOT NULL"
+    return sql, args
 
 
 def _consultar_fotos(conexion, filtros: dict):
@@ -128,6 +149,7 @@ def _consultar_fotos(conexion, filtros: dict):
     if filtros["lon_max"] is not None:
         sql += " AND lon <= ?"
         args.append(filtros["lon_max"])
+    sql, args = _filtrar_estado(sql, args, filtros)
     sql += " ORDER BY fecha DESC, id DESC"
     return conexion.execute(sql, args).fetchall()
 
@@ -153,6 +175,7 @@ def _consultar_audios(conexion, filtros: dict):
     if filtros["lon_max"] is not None:
         sql += " AND lon <= ?"
         args.append(filtros["lon_max"])
+    sql, args = _filtrar_estado(sql, args, filtros)
     sql += " ORDER BY fecha DESC, id DESC"
     return conexion.execute(sql, args).fetchall()
 
@@ -206,6 +229,7 @@ def pagina_coordinacion(request: Request):
         "listado",
         detalle=_detalle_filtros(filtros),
     )
+    config = request.app.state.config
     fotos = [
         {
             "id": int(fila["id"]),
@@ -213,6 +237,9 @@ def pagina_coordinacion(request: Request):
             "fecha": fila["fecha"],
             "lat": fila["lat"],
             "lon": fila["lon"],
+            "estado": estado_de(fila),
+            "fecha_borrado": fecha_borrado(fila, config),
+            "puede_marcar": fila["procesado_en"] is None and fila["difuminado_ok"] is not None,
         }
         for fila in filas
     ]
@@ -225,6 +252,9 @@ def pagina_coordinacion(request: Request):
             "lon": fila["lon"],
             "tiene_archivo": bool(fila["ruta"]),
             "tiene_texto": bool(fila["texto"]),
+            "estado": estado_de(fila),
+            "fecha_borrado": fecha_borrado(fila, config),
+            "puede_marcar": fila["procesado_en"] is None,
         }
         for fila in filas_audio
     ]
@@ -350,7 +380,7 @@ def salir(request: Request, csrf: str | None = Form(None)) -> RedirectResponse:
 def ver_foto(foto_id: int, request: Request):
     sesion = exigir_coordinador(request)
     fila = request.app.state.db.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
-    if fila is None:
+    if fila is None or oculto(fila):
         raise HTTPException(status_code=404, detail="No se encontró esa foto.")
     registrar(request.app.state.db, sesion["osm_id"], "ver_foto", objetivo=str(foto_id))
     foto = {
@@ -365,6 +395,13 @@ def ver_foto(foto_id: int, request: Request):
         "id_objeto": fila["id_objeto"],
         "respuesta": fila["respuesta"],
         "regiones_difuminadas": int(fila["regiones_difuminadas"]),
+        "estado": estado_de(fila),
+        "fecha_borrado": fecha_borrado(fila, request.app.state.config),
+        "difuminado_ok": fila["difuminado_ok"],
+        "motivo_procesado": fila["motivo_procesado"],
+        "tiene_imagen": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
+        "publicada_en": fila["publicada_en"],
+        "puede_deshacer": bool(fila["procesado_en"]) and fila["motivo_procesado"] == "uso_terminado",
     }
     return _pagina(
         request,
@@ -376,15 +413,93 @@ def ver_foto(foto_id: int, request: Request):
 @router.get("/coordinacion/fotos/{foto_id}/imagen")
 def imagen_foto(foto_id: int, request: Request) -> FileResponse:
     sesion = exigir_coordinador(request)
-    fila = request.app.state.db.execute("SELECT ruta FROM fotos WHERE id = ?", (foto_id,)).fetchone()
-    if fila is None or not os.path.isfile(fila["ruta"]):
+    fila = request.app.state.db.execute(
+        "SELECT ruta, motivo_procesado FROM fotos WHERE id = ?",
+        (foto_id,),
+    ).fetchone()
+    if fila is None or oculto(fila) or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
         raise HTTPException(status_code=404, detail="No se encontró esa foto.")
     registrar(request.app.state.db, sesion["osm_id"], "ver_imagen", objetivo=str(foto_id))
     return FileResponse(fila["ruta"], media_type="image/jpeg")
 
 
-@router.post("/coordinacion/fotos/{foto_id}/borrar")
-def borrar_foto_coord(
+def _foto_visible(conexion, foto_id: int):
+    fila = conexion.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró esa foto.")
+    return fila
+
+
+def _audio_visible(conexion, audio_id: int):
+    fila = conexion.execute("SELECT * FROM audios WHERE id = ?", (audio_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
+    return fila
+
+
+@router.post("/coordinacion/fotos/{foto_id}/difuminado")
+def responder_difuminado(
+    foto_id: int,
+    request: Request,
+    csrf: str | None = Form(None),
+    difuminado_ok: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    if difuminado_ok not in {"si", "no"}:
+        raise HTTPException(status_code=400, detail="Debe indicar si el difuminado quedó bien.")
+    conexion = request.app.state.db
+    fila = _foto_visible(conexion, foto_id)
+    if fila["procesado_en"]:
+        raise HTTPException(status_code=400, detail="Esa foto ya está procesada.")
+    if difuminado_ok == "no":
+        # A visible face or plate must not wait for the processed retention window.
+        if fila["ruta"] and os.path.isfile(fila["ruta"]):
+            os.remove(fila["ruta"])
+        conexion.execute(
+            "UPDATE fotos SET ruta = '', difuminado_ok = 0 WHERE id = ?",
+            (foto_id,),
+        )
+        marcar(conexion, "fotos", foto_id, "difuminado_deficiente", sesion["osm_id"])
+        conexion.commit()
+        registrar(conexion, sesion["osm_id"], "difuminado_deficiente", objetivo=str(foto_id))
+        return RedirectResponse(f"/coordinacion/fotos/{foto_id}", status_code=303)
+    conexion.execute("UPDATE fotos SET difuminado_ok = 1 WHERE id = ?", (foto_id,))
+    conexion.commit()
+    return RedirectResponse(f"/coordinacion/fotos/{foto_id}", status_code=303)
+
+
+@router.post("/coordinacion/fotos/{foto_id}/procesar")
+def procesar_foto(
+    foto_id: int,
+    request: Request,
+    csrf: str | None = Form(None),
+    difuminado_ok: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    conexion = request.app.state.db
+    fila = _foto_visible(conexion, foto_id)
+    if fila["procesado_en"]:
+        raise HTTPException(status_code=400, detail="Esa foto ya está procesada.")
+    respuesta = difuminado_ok
+    if respuesta in {"si", "no"}:
+        if respuesta == "no":
+            return responder_difuminado(foto_id, request, csrf, "no")
+        conexion.execute("UPDATE fotos SET difuminado_ok = 1 WHERE id = ?", (foto_id,))
+        fila = _foto_visible(conexion, foto_id)
+    if fila["difuminado_ok"] is None:
+        raise HTTPException(status_code=400, detail="Debe indicar si el difuminado quedó bien.")
+    if int(fila["difuminado_ok"]) != 1:
+        raise HTTPException(status_code=400, detail="Una foto con difuminado deficiente ya está procesada.")
+    marcar(conexion, "fotos", foto_id, "uso_terminado", sesion["osm_id"])
+    conexion.commit()
+    registrar(conexion, sesion["osm_id"], "marcar_procesado", objetivo=str(foto_id))
+    return RedirectResponse(f"/coordinacion/fotos/{foto_id}", status_code=303)
+
+
+@router.post("/coordinacion/fotos/{foto_id}/deshacer")
+def deshacer_foto(
     foto_id: int,
     request: Request,
     csrf: str | None = Form(None),
@@ -392,19 +507,55 @@ def borrar_foto_coord(
     sesion = exigir_coordinador(request)
     exigir_csrf(sesion, csrf)
     conexion = request.app.state.db
-    fila = conexion.execute("SELECT ruta FROM fotos WHERE id = ?", (foto_id,)).fetchone()
-    if fila is None:
-        raise HTTPException(status_code=404, detail="No se encontró esa foto.")
-    if os.path.isfile(fila["ruta"]):
-        os.remove(fila["ruta"])
-    conexion.execute("DELETE FROM fotos WHERE id = ?", (foto_id,))
+    fila = _foto_visible(conexion, foto_id)
+    if not deshacer(conexion, "fotos", foto_id):
+        raise HTTPException(status_code=400, detail="No se puede deshacer el procesado de esa foto.")
     conexion.commit()
-    registrar(conexion, sesion["osm_id"], "borrar_foto", objetivo=str(foto_id))
+    registrar(conexion, sesion["osm_id"], "deshacer_procesado", objetivo=str(foto_id))
+    return RedirectResponse(f"/coordinacion/fotos/{foto_id}", status_code=303)
+
+
+def _ids_formulario(valor) -> list[int]:
+    if valor is None or valor == "":
+        return []
+    if isinstance(valor, (list, tuple)):
+        return [int(item) for item in valor]
+    return [int(valor)]
+
+
+@router.post("/coordinacion/procesar-seleccion")
+def procesar_seleccion(
+    request: Request,
+    csrf: str | None = Form(None),
+    foto_ids: list[int] | int | None = Form(None),
+    audio_ids: list[int] | int | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    conexion = request.app.state.db
+    for foto_id in _ids_formulario(foto_ids):
+        fila = conexion.execute("SELECT * FROM fotos WHERE id = ?", (foto_id,)).fetchone()
+        if fila is None or oculto(fila) or fila["procesado_en"]:
+            continue
+        if fila["difuminado_ok"] is None or int(fila["difuminado_ok"]) != 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Solo se pueden marcar fotos cuyo difuminado ya fue respondido.",
+            )
+        marcar(conexion, "fotos", int(foto_id), "uso_terminado", sesion["osm_id"])
+        registrar(conexion, sesion["osm_id"], "marcar_procesado", objetivo=str(foto_id))
+    for audio_id in _ids_formulario(audio_ids):
+        fila = conexion.execute("SELECT * FROM audios WHERE id = ?", (audio_id,)).fetchone()
+        if fila is None or oculto(fila) or fila["procesado_en"]:
+            continue
+        marcar(conexion, "audios", int(audio_id), "uso_terminado", sesion["osm_id"])
+        registrar(conexion, sesion["osm_id"], "marcar_procesado", objetivo=str(audio_id))
+    conexion.commit()
     return RedirectResponse("/coordinacion", status_code=303)
 
 
-@router.post("/coordinacion/usuarios/borrar")
-def borrar_usuario_coord(
+@router.post("/coordinacion/usuarios/procesar")
+def procesar_usuario_coord(
     request: Request,
     osm_id: int = Form(...),
     confirmar: str | None = Form(None),
@@ -413,12 +564,22 @@ def borrar_usuario_coord(
     sesion = exigir_coordinador(request)
     exigir_csrf(sesion, csrf)
     if confirmar != "si":
-        raise HTTPException(status_code=400, detail="Debe confirmar el borrado de los datos del usuario.")
+        raise HTTPException(
+            status_code=400,
+            detail="Debe confirmar que marca como procesado todo lo de este usuario.",
+        )
     conexion = request.app.state.db
-    borrar_fotos_de_usuario(conexion, osm_id)
-    borrar_audios_de_usuario(conexion, osm_id)
+    cuando = ahora_utc()
+    fotos = conexion.execute("SELECT id FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
+    audios = conexion.execute("SELECT id FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    for fila in fotos:
+        marcar(conexion, "fotos", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
+        registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
+    for fila in audios:
+        marcar(conexion, "audios", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
+        registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     revocar_aceptaciones(conexion, osm_id)
-    registrar(conexion, sesion["osm_id"], "borrar_usuario", objetivo=str(osm_id))
+    conexion.commit()
     return RedirectResponse("/coordinacion", status_code=303)
 
 
@@ -491,7 +652,7 @@ def exportar_josm(request: Request) -> Response:
 def ver_audio(audio_id: int, request: Request):
     sesion = exigir_coordinador(request)
     fila = request.app.state.db.execute("SELECT * FROM audios WHERE id = ?", (audio_id,)).fetchone()
-    if fila is None:
+    if fila is None or oculto(fila):
         raise HTTPException(status_code=404, detail="No se encontró ese audio.")
     registrar(request.app.state.db, sesion["osm_id"], "ver_audio", objetivo=str(audio_id))
     audio = {
@@ -506,6 +667,10 @@ def ver_audio(audio_id: int, request: Request):
         "duracion_segundos": fila["duracion_segundos"],
         "texto": fila["texto"],
         "tiene_archivo": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
+        "estado": estado_de(fila),
+        "fecha_borrado": fecha_borrado(fila, request.app.state.config),
+        "motivo_procesado": fila["motivo_procesado"],
+        "puede_deshacer": bool(fila["procesado_en"]) and fila["motivo_procesado"] == "uso_terminado",
     }
     return _pagina(
         request,
@@ -518,18 +683,18 @@ def ver_audio(audio_id: int, request: Request):
 def archivo_audio(audio_id: int, request: Request) -> FileResponse:
     sesion = exigir_coordinador(request)
     fila = request.app.state.db.execute(
-        "SELECT ruta, formato FROM audios WHERE id = ?",
+        "SELECT ruta, formato, motivo_procesado FROM audios WHERE id = ?",
         (audio_id,),
     ).fetchone()
-    if fila is None or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
+    if fila is None or oculto(fila) or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
         raise HTTPException(status_code=404, detail="No se encontró ese audio.")
     registrar(request.app.state.db, sesion["osm_id"], "reproducir_audio", objetivo=str(audio_id))
     tipo = "audio/ogg" if fila["formato"] == "ogg" else "audio/mp4"
     return FileResponse(fila["ruta"], media_type=tipo)
 
 
-@router.post("/coordinacion/audios/{audio_id}/borrar")
-def borrar_audio_coord(
+@router.post("/coordinacion/audios/{audio_id}/procesar")
+def procesar_audio(
     audio_id: int,
     request: Request,
     csrf: str | None = Form(None),
@@ -537,12 +702,27 @@ def borrar_audio_coord(
     sesion = exigir_coordinador(request)
     exigir_csrf(sesion, csrf)
     conexion = request.app.state.db
-    fila = conexion.execute("SELECT ruta FROM audios WHERE id = ?", (audio_id,)).fetchone()
-    if fila is None:
-        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
-    if fila["ruta"] and os.path.isfile(fila["ruta"]):
-        os.remove(fila["ruta"])
-    conexion.execute("DELETE FROM audios WHERE id = ?", (audio_id,))
+    fila = _audio_visible(conexion, audio_id)
+    if fila["procesado_en"]:
+        raise HTTPException(status_code=400, detail="Ese audio ya está procesado.")
+    marcar(conexion, "audios", audio_id, "uso_terminado", sesion["osm_id"])
     conexion.commit()
-    registrar(conexion, sesion["osm_id"], "borrar_audio", objetivo=str(audio_id))
-    return RedirectResponse("/coordinacion", status_code=303)
+    registrar(conexion, sesion["osm_id"], "marcar_procesado", objetivo=str(audio_id))
+    return RedirectResponse(f"/coordinacion/audios/{audio_id}", status_code=303)
+
+
+@router.post("/coordinacion/audios/{audio_id}/deshacer")
+def deshacer_audio(
+    audio_id: int,
+    request: Request,
+    csrf: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    conexion = request.app.state.db
+    _audio_visible(conexion, audio_id)
+    if not deshacer(conexion, "audios", audio_id):
+        raise HTTPException(status_code=400, detail="No se puede deshacer el procesado de ese audio.")
+    conexion.commit()
+    registrar(conexion, sesion["osm_id"], "deshacer_procesado", objetivo=str(audio_id))
+    return RedirectResponse(f"/coordinacion/audios/{audio_id}", status_code=303)

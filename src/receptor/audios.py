@@ -307,6 +307,14 @@ async def subir_audio(
             destino_final = os.path.join(config.ruta_audios, nombre)
             os.replace(limpio, destino_final)
             ruta_guardada = destino_final
+            try:
+                texto = transcribir(destino_final)
+            except ErrorTranscripcion:
+                # Keep the audio even when the local model cannot transcribe it.
+                log.warning("audio_transcription_failed")
+                texto = ""
+            if texto is None:
+                texto = ""
         else:
             raise HTTPException(
                 status_code=503,

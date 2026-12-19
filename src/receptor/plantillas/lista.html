@@ -14,42 +14,73 @@
     <label>Lat máx <input name="lat_max" value="{{ '' if filtros.lat_max is none else filtros.lat_max }}"></label>
     <label>Lon mín <input name="lon_min" value="{{ '' if filtros.lon_min is none else filtros.lon_min }}"></label>
     <label>Lon máx <input name="lon_max" value="{{ '' if filtros.lon_max is none else filtros.lon_max }}"></label>
+    <label>Estado
+      <select name="estado">
+        <option value="" {% if not filtros.estado %}selected{% endif %}>todos</option>
+        <option value="pendiente" {% if filtros.estado == "pendiente" %}selected{% endif %}>pendiente</option>
+        <option value="procesado" {% if filtros.estado == "procesado" %}selected{% endif %}>procesado</option>
+      </select>
+    </label>
     <button type="submit">Filtrar</button>
   </form>
   <p><a href="/coordinacion/josm.zip?{{ consulta }}">Descargar ZIP para JOSM</a></p>
-  <h2>Fotos</h2>
-  <ul>
-    {% if fotos %}
-      {% for foto in fotos %}
-      <li>
-        Foto {{ foto.id }} · id OSM {{ foto.osm_id }} ·
-        {{ foto.fecha }} · {{ foto.lat }}, {{ foto.lon }} ·
-        <a href="/coordinacion/fotos/{{ foto.id }}">ver</a>
-      </li>
-      {% endfor %}
-    {% else %}
-      <li>No hay fotos con ese filtro.</li>
-    {% endif %}
-  </ul>
-  <h2>Audios</h2>
-  <ul>
-    {% if audios %}
-      {% for audio in audios %}
-      <li>
-        Audio {{ audio.id }} · id OSM {{ audio.osm_id }} ·
-        {{ audio.fecha }} · {{ audio.lat }}, {{ audio.lon }} ·
-        <a href="/coordinacion/audios/{{ audio.id }}">ver</a>
-      </li>
-      {% endfor %}
-    {% else %}
-      <li>No hay audios con ese filtro.</li>
-    {% endif %}
-  </ul>
-  <form method="post" action="/coordinacion/usuarios/borrar">
+  <form method="post" action="/coordinacion/procesar-seleccion">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2>Fotos</h2>
+    <table>
+      <thead>
+        <tr><th></th><th>Foto</th><th>Id OSM</th><th>Fecha</th><th>Posición</th><th>Estado</th><th>Borrado</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% if fotos %}
+        {% for foto in fotos %}
+        <tr>
+          <td>{% if foto.puede_marcar %}<input type="checkbox" name="foto_ids" value="{{ foto.id }}">{% endif %}</td>
+          <td>{{ foto.id }}</td>
+          <td>{{ foto.osm_id }}</td>
+          <td>{{ foto.fecha }}</td>
+          <td>{{ foto.lat }}, {{ foto.lon }}</td>
+          <td>{{ foto.estado }}</td>
+          <td>{{ foto.fecha_borrado }}</td>
+          <td><a href="/coordinacion/fotos/{{ foto.id }}">ver</a></td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="8">No hay fotos con ese filtro.</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+    <h2>Audios</h2>
+    <table>
+      <thead>
+        <tr><th></th><th>Audio</th><th>Id OSM</th><th>Fecha</th><th>Posición</th><th>Estado</th><th>Borrado</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% if audios %}
+        {% for audio in audios %}
+        <tr>
+          <td>{% if audio.puede_marcar %}<input type="checkbox" name="audio_ids" value="{{ audio.id }}">{% endif %}</td>
+          <td>{{ audio.id }}</td>
+          <td>{{ audio.osm_id }}</td>
+          <td>{{ audio.fecha }}</td>
+          <td>{{ audio.lat }}, {{ audio.lon }}</td>
+          <td>{{ audio.estado }}</td>
+          <td>{{ audio.fecha_borrado }}</td>
+          <td><a href="/coordinacion/audios/{{ audio.id }}">ver</a></td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="8">No hay audios con ese filtro.</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+    <button type="submit">Marcar como procesadas</button>
+  </form>
+  <form method="post" action="/coordinacion/usuarios/procesar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Id OSM del usuario <input name="osm_id" required></label>
-    <label><input type="checkbox" name="confirmar" value="si"> Confirmo el borrado de todas sus fotos y audios y la revocación de sus aceptaciones</label>
-    <button type="submit">Borrar datos del usuario</button>
+    <label><input type="checkbox" name="confirmar" value="si"> Confirmo marcar como procesado todo lo de este usuario y revocar sus aceptaciones</label>
+    <button type="submit">Marcar como procesado todo lo de este usuario</button>
   </form>
   <form method="post" action="/coordinacion/salir">
     <input type="hidden" name="csrf" value="{{ csrf }}">

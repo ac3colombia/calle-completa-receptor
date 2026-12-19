@@ -273,7 +273,7 @@ def test_retencion_borra_viejas_y_deja_recientes(cliente):
     fila = conexion.execute("SELECT ruta FROM fotos WHERE id = ?", (foto_id,)).fetchone()
     vieja = Path(cliente.entorno["config"].ruta_fotos) / "vieja.jpg"
     vieja.write_bytes(jpeg_minimo())
-    antigua = (datetime.now(timezone.utc) - timedelta(days=400)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    antigua = (datetime.now(timezone.utc) - timedelta(days=181)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     conexion.execute(
         """
         INSERT INTO fotos (
@@ -286,7 +286,7 @@ def test_retencion_borra_viejas_y_deja_recientes(cliente):
     conexion.commit()
     conexion.close()
     resumen = ejecutar(cliente.entorno["config"])
-    assert resumen["fotos_borradas_por_antiguedad"] == 1
+    assert resumen["fotos_pendientes_borradas"] == 1
     assert not vieja.exists()
     assert Path(fila["ruta"]).exists()
 
@@ -335,7 +335,7 @@ def test_filtro_borrado_zip_y_auditoria(cliente):
     pagina = cliente.get("/coordinacion?fecha_desde=2026-12-01&fecha_hasta=2026-12-31&lat_min=4&lat_max=5&lon_min=-75&lon_max=-74")
     assert pagina.status_code == 200
     assert "Id OSM: 303" in pagina.text
-    assert f"Foto {foto_id}" in pagina.text
+    assert f">{foto_id}<" in pagina.text or f"Foto {foto_id}" in pagina.text
     assert "2026-01-01" not in pagina.text
     vista = cliente.get(f"/coordinacion/fotos/{foto_id}")
     assert vista.status_code == 200
@@ -354,27 +354,34 @@ def test_filtro_borrado_zip_y_auditoria(cliente):
         assert piexif.GPSIFD.GPSLatitude in exif["GPS"]
         assert piexif.GPSIFD.GPSImgDirection in exif["GPS"]
     csrf = _csrf(cliente)
-    borrado = cliente.post(
-        f"/coordinacion/fotos/{foto_id}/borrar",
+    respuesta_blur = cliente.post(
+        f"/coordinacion/fotos/{foto_id}/difuminado",
+        data={"csrf": csrf, "difuminado_ok": "si"},
+        follow_redirects=False,
+    )
+    assert respuesta_blur.status_code == 303
+    procesado = cliente.post(
+        f"/coordinacion/fotos/{foto_id}/procesar",
         data={"csrf": csrf},
         follow_redirects=False,
     )
-    assert borrado.status_code == 303
+    assert procesado.status_code == 303
     aceptar(cliente, token="token-usuario-dos")
     subir(cliente, token="token-usuario-dos")
     baja = cliente.post(
-        "/coordinacion/usuarios/borrar",
+        "/coordinacion/usuarios/procesar",
         data={"osm_id": "202", "confirmar": "si", "csrf": csrf},
         follow_redirects=False,
     )
     assert baja.status_code == 303
     conexion = sqlite3.connect(cliente.entorno["config"].ruta_sqlite)
     conexion.row_factory = sqlite3.Row
-    assert conexion.execute("SELECT COUNT(*) FROM fotos WHERE osm_id = 202").fetchone()[0] == 0
+    fila_usuario = conexion.execute("SELECT motivo_procesado FROM fotos WHERE osm_id = 202").fetchone()
+    assert fila_usuario["motivo_procesado"] == "solicitud_titular"
     rev = conexion.execute("SELECT revocada FROM aceptaciones WHERE osm_id = 202").fetchall()
     assert rev and all(fila["revocada"] == 1 for fila in rev)
     acciones = [fila["accion"] for fila in conexion.execute("SELECT accion FROM auditoria").fetchall()]
-    for esperada in ("login_correcto", "listado", "ver_foto", "exportar_josm", "borrar_foto", "borrar_usuario"):
+    for esperada in ("login_correcto", "listado", "ver_foto", "exportar_josm", "marcar_procesado", "solicitud_titular"):
         assert esperada in acciones
     conexion.close()
 

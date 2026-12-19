@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from PIL import Image
@@ -17,6 +17,7 @@ from receptor.audios import borrar_audios_de_usuario
 from receptor.difuminar import ErrorDifuminado, difuminar
 from receptor.identidad import Identidad
 from receptor.limites import comprobar_tope_diario, comprobar_tope_disco, identidad_api
+from receptor.procesado import iso_utc, marcar, parse_utc
 
 log = logging.getLogger("receptor")
 router = APIRouter()
@@ -248,12 +249,37 @@ def borrar_foto(
     return {"borrada": True, "id": foto_id}
 
 
+def _marcar_solicitud_titular(conexion, osm_id: int, cuando: str) -> tuple[int, int]:
+    fotos = conexion.execute("SELECT id FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
+    audios = conexion.execute("SELECT id FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    for fila in fotos:
+        marcar(conexion, "fotos", int(fila["id"]), "solicitud_titular", None, cuando)
+    for fila in audios:
+        marcar(conexion, "audios", int(fila["id"]), "solicitud_titular", None, cuando)
+    conexion.commit()
+    return len(fotos), len(audios)
+
+
 @router.delete("/v1/mis-datos")
 def borrar_mis_datos(
     request: Request,
     identidad: Identidad = Depends(identidad_api),
 ) -> dict:
+    config = request.app.state.config
     conexion = request.app.state.db
+    ahora = _ahora_utc()
+    if config.supresion_modo == "procesado":
+        fotos, audios = _marcar_solicitud_titular(conexion, identidad.osm_id, ahora)
+        revocar_aceptaciones(conexion, identidad.osm_id)
+        fecha = iso_utc(parse_utc(ahora) + timedelta(days=config.dias_supresion))
+        log.info("user_data_marked photos=%s audios=%s", fotos, audios)
+        return {
+            "fotos_marcadas": fotos,
+            "audios_marcados": audios,
+            "aceptaciones_revocadas": True,
+            "fecha_borrado": fecha,
+            "modo": "procesado",
+        }
     borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)
     audios_borrados = borrar_audios_de_usuario(conexion, identidad.osm_id)
     revocar_aceptaciones(conexion, identidad.osm_id)
@@ -262,4 +288,6 @@ def borrar_mis_datos(
         "fotos_borradas": borradas,
         "audios_borrados": audios_borrados,
         "aceptaciones_revocadas": True,
+        "fecha_borrado": ahora,
+        "modo": "inmediata",
     }

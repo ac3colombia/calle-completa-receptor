@@ -45,7 +45,7 @@ def test_retencion_borra_audios_viejos_y_deja_recientes(cliente, tmp_path):
     fila = conexion.execute("SELECT ruta FROM audios WHERE id = ?", (audio_id,)).fetchone()
     viejo = Path(cliente.entorno["config"].ruta_audios) / "viejo.ogg"
     viejo.write_bytes(b"OggSviejo")
-    antigua = (datetime.now(timezone.utc) - timedelta(days=120)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    antigua = (datetime.now(timezone.utc) - timedelta(days=181)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     conexion.execute(
         """
         INSERT INTO audios (
@@ -58,6 +58,6 @@ def test_retencion_borra_audios_viejos_y_deja_recientes(cliente, tmp_path):
     conexion.commit()
     conexion.close()
     resumen = ejecutar(cliente.entorno["config"])
-    assert resumen["audios_borrados_por_antiguedad"] == 1
+    assert resumen["audios_pendientes_borrados"] == 1
     assert not viejo.exists()
     assert Path(fila["ruta"]).exists()

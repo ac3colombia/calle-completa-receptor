@@ -1,14 +1,14 @@
 # calle-completa-receptor
 
-Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, borrar y exportar un ZIP para JOSM. No escribe en OpenStreetMap.
+Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, borrar y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento. No escribe en OpenStreetMap.
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
-Este repositorio no incluye un servidor de mapatones. Las fases posteriores (notas de voz, bocetos aproximados, análisis de fotos ya difuminadas e informes de error) quedan solo como diseño: el esquema actual no las implementa.
+Este repositorio no incluye un servidor de mapatones. Los bocetos con IA quedan para más adelante, como otro tipo de imagen adjunta, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
 
 ## Instalación local
 
-Requisitos: Python 3.12, y `age` si va a crear respaldos.
+Requisitos: Python 3.12, `ffmpeg`/`ffprobe` para validar y limpiar audios, y `age` si va a crear respaldos.
 
 ```bash
 python3.12 -m venv .venv
@@ -50,10 +50,15 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `VERSION` | Versión del servicio y del User-Agent `CalleCompletaReceptor/<version>`. |
 | `MAX_FOTO_KB` | Tope del JPEG. Por defecto 600. |
 | `MAX_FOTOS_DIA` | Tope de fotos aceptadas por usuario y por día. Por defecto 300. El día se corta en America/Bogota. |
-| `MAX_GB` | Tope de disco de la base y de las fotos difuminadas. Obligatorio. Sin número acordado: POR_DECIDIR. Si se supera, la subida se rechaza y no se borra nada antiguo. |
+| `MAX_AUDIO_KB` | Tope del archivo de audio. Por defecto 500. |
+| `MAX_AUDIO_SEGUNDOS` | Tope de duración real, medida al decodificar. Por defecto 60. |
+| `MAX_AUDIOS_DIA` | Tope de audios aceptados por usuario y por día. Por defecto 100. El día se corta en America/Bogota. |
+| `AUDIO_MODO` | `POR_DECIDIR` (valor por defecto), `guardar` o `solo_texto`. Con `POR_DECIDIR` el servicio rechaza las subidas de audio: no adivina el modo. `guardar` conserva el audio ya sin metadatos. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla, no queda ni audio ni fila. |
+| `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Obligatorio. Sin número acordado: POR_DECIDIR. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
 | `RETENCION_FOTOS_DIAS` | Borrado por antigüedad. Provisional 365. POR_DECIDIR. |
+| `RETENCION_AUDIOS_DIAS` | Borrado de audios y transcripciones por antigüedad. Provisional 90. POR_DECIDIR. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
 | `PROXIES_DE_CONFIANZA` | IPs o redes del proxy de confianza, separadas por coma. Solo si la petición llega desde una de ellas se toma la IP del cliente de `CF-Connecting-IP` o del último salto válido de `X-Forwarded-For`. Vacío: esas cabeceras se ignoran. |
 | `OSM_API_BASE` | API para validar el token. Por defecto `https://api.openstreetmap.org`. |
@@ -77,21 +82,25 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 
 Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
 
-- `POST /v1/aceptaciones` con `{version_texto, version_app}`. Guarda id OSM, nombre de usuario, fecha UTC y ambas versiones. Un usuario puede tener varias aceptaciones. Si `version_texto` no es la vigente, se rechaza.
-- `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente.
+- `POST /v1/aceptaciones` con `{version_texto, version_app}` y, si corresponde, `autoriza_audio`. Guarda id OSM, nombre de usuario, fecha UTC y ambas versiones. Un usuario puede tener varias aceptaciones. Si `version_texto` no es la vigente, se rechaza. Las filas anteriores a este campo quedan con `autoriza_audio` falso: siguen valiendo para fotos y no autorizan audios.
+- `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente, incluido `autoriza_audio`.
 - `POST /v1/fotos` recibe JPEG y metadatos en `multipart/form-data`. Exige aceptación vigente y no revocada, y `autoriza_guardar` verdadero. El original solo existe en cuarentena. Si el difuminado falla, se borra todo lo de esa subida.
+- `POST /v1/audios` recibe el archivo y metadatos en `multipart/form-data`. Exige aceptación vigente, no revocada y con `autoriza_audio` verdadero; si falta, 403. También exige `autoriza_guardar` verdadero. Solo acepta Ogg Opus o MP4 AAC, comprobado por el contenido y no por el nombre. El original solo existe en cuarentena. Se miden tamaño y duración real, se quitan metadatos del contenedor y se borra el temporal.
 - `DELETE /v1/fotos/{id}` borra la foto del dueño. Otro usuario recibe 404.
-- `DELETE /v1/mis-datos` borra las fotos del usuario y marca sus aceptaciones como revocadas. Las filas de aceptación se conservan.
+- `DELETE /v1/audios/{id}` borra el audio o la transcripción del dueño. Otro usuario recibe 404.
+- `DELETE /v1/mis-datos` borra las fotos y los audios del usuario y marca sus aceptaciones como revocadas. Las filas de aceptación se conservan.
 
-Campos de la subida: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
+Campos de la subida de foto: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
 
-Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido o sin aceptación vigente, 404 foto inexistente o ajena, 413 foto demasiado grande, 429 límite por IP o tope diario, 507 tope `MAX_GB`.
+Campos de la subida de audio: `archivo`, `lat`, `lon`, `fecha`, `autoriza_guardar`, y `tipo_objeto` e `id_objeto` opcionales (juntos si se envían).
+
+Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio inexistente o ajeno, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
 
 ## Coordinación
 
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y los borrados son `POST` con un token anti-CSRF.
 
-La página permite filtrar por fecha y por rectángulo, ver la foto difuminada, borrar una foto, borrar los datos de un usuario con confirmación y descargar un ZIP para JOSM. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, y `fotos.txt`. No incluye originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
+La página permite filtrar por fecha y por rectángulo, ver la foto difuminada, oír el audio o leer el texto, borrar una foto o un audio, borrar los datos de un usuario con confirmación y descargar un ZIP para JOSM. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
 
 El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no crea esa aplicación.
 
@@ -113,19 +122,25 @@ Límites conocidos:
 - El difuminado automático no sustituye la revisión de un coordinador.
 - `opencv-python-headless` incluye FFmpeg bajo LGPL-2.1. No se modifica esa biblioteca. Hay que conservar sus avisos.
 
+## Transcripción de notas de voz
+
+En `solo_texto` el servidor transcribe con un modelo local y gratuito que corre en CPU: **Systran/faster-whisper-tiny**, conversión CTranslate2 de Whisper tiny, 39 millones de parámetros, licencia MIT. Los cuatro archivos (`config.json`, `model.bin`, `tokenizer.json`, `vocabulary.txt`) suman 78 203 619 bytes, unos 75 MiB. Se eligió porque es pequeño, multilingüe (incluye español), no pide GPU ni un servicio de pago, y la licencia MIT puede convivir con este repositorio GPL-3.0. La inferencia usa `faster-whisper` (también MIT) en CPU con cuantización int8. El audio se decodifica antes con FFmpeg. Whisper tiny es el modelo más rápido y el menos preciso de esa familia: el texto sirve para revisar el trabajo de campo, no como transcripción certificada.
+
+Los archivos se descargan en la construcción de la imagen o con `scripts/descargar_modelos.py`, nunca durante una petición. El script comprueba tamaño y SHA-256.
+
 ## Retención
 
-El servicio `retencion` borra fotos más viejas que `RETENCION_FOTOS_DIAS`, borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos.
+El servicio `retencion` borra fotos más viejas que `RETENCION_FOTOS_DIAS`, audios y transcripciones más viejos que `RETENCION_AUDIOS_DIAS`, borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos.
 
 ## Respaldo y restauración
 
-`scripts/respaldo.sh` copia la base y las fotos difuminadas a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). Un dato ya borrado puede seguir en una copia anterior hasta esa rotación.
+`scripts/respaldo.sh` copia la base, las fotos difuminadas y los audios guardados a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No copia la cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). Un dato ya borrado puede seguir en una copia anterior hasta esa rotación.
 
 Restauración:
 
 1. Descifrar: `age --decrypt -i identidad.txt -o respaldo.tar respaldo-….tar.age`. Si `RESPALDO_CLAVE` es la identidad `AGE-SECRET-KEY-...`, esa misma identidad descifra. Si es un destinatario `age1...`, use el archivo de identidad correspondiente, guardado fuera del repositorio.
 2. Parar `web` y `retencion`.
-3. Reemplazar `receptor.sqlite` y el directorio `fotos` dentro de `RUTA_DATOS` con el contenido del archivo.
+3. Reemplazar `receptor.sqlite` y los directorios `fotos` y `audios` dentro de `RUTA_DATOS` con el contenido del archivo.
 4. Arrancar de nuevo.
 5. Comprobar `GET /salud`.
 

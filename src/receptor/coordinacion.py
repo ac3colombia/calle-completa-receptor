@@ -19,6 +19,7 @@ from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from receptor.auditoria import registrar
+from receptor.audios import borrar_audios_de_usuario
 from receptor.fotos import borrar_fotos_de_usuario, revocar_aceptaciones
 from receptor.identidad import Identidad, consultar_osm
 from receptor.limites import comprobar_limite_ip
@@ -131,6 +132,31 @@ def _consultar_fotos(conexion, filtros: dict):
     return conexion.execute(sql, args).fetchall()
 
 
+def _consultar_audios(conexion, filtros: dict):
+    sql = "SELECT * FROM audios WHERE 1=1"
+    args: list = []
+    if filtros["fecha_desde"]:
+        sql += " AND fecha >= ?"
+        args.append(filtros["fecha_desde"])
+    if filtros["fecha_hasta"]:
+        sql += " AND fecha <= ?"
+        args.append(filtros["fecha_hasta"])
+    if filtros["lat_min"] is not None:
+        sql += " AND lat >= ?"
+        args.append(filtros["lat_min"])
+    if filtros["lat_max"] is not None:
+        sql += " AND lat <= ?"
+        args.append(filtros["lat_max"])
+    if filtros["lon_min"] is not None:
+        sql += " AND lon >= ?"
+        args.append(filtros["lon_min"])
+    if filtros["lon_max"] is not None:
+        sql += " AND lon <= ?"
+        args.append(filtros["lon_max"])
+    sql += " ORDER BY fecha DESC, id DESC"
+    return conexion.execute(sql, args).fetchall()
+
+
 def _detalle_filtros(filtros: dict) -> str:
     partes = []
     for clave, valor in filtros.items():
@@ -173,6 +199,7 @@ def pagina_coordinacion(request: Request):
         return _pagina(request, "entrar.html", {})
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
+    filas_audio = _consultar_audios(request.app.state.db, filtros)
     registrar(
         request.app.state.db,
         sesion["osm_id"],
@@ -189,6 +216,18 @@ def pagina_coordinacion(request: Request):
         }
         for fila in filas
     ]
+    audios = [
+        {
+            "id": int(fila["id"]),
+            "osm_id": int(fila["osm_id"]),
+            "fecha": fila["fecha"],
+            "lat": fila["lat"],
+            "lon": fila["lon"],
+            "tiene_archivo": bool(fila["ruta"]),
+            "tiene_texto": bool(fila["texto"]),
+        }
+        for fila in filas_audio
+    ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
     return _pagina(
         request,
@@ -197,6 +236,7 @@ def pagina_coordinacion(request: Request):
             "osm_id": int(sesion["osm_id"]),
             "filtros": filtros,
             "fotos": fotos,
+            "audios": audios,
             "consulta": consulta,
             "csrf": sesion["csrf"],
         },
@@ -376,6 +416,7 @@ def borrar_usuario_coord(
         raise HTTPException(status_code=400, detail="Debe confirmar el borrado de los datos del usuario.")
     conexion = request.app.state.db
     borrar_fotos_de_usuario(conexion, osm_id)
+    borrar_audios_de_usuario(conexion, osm_id)
     revocar_aceptaciones(conexion, osm_id)
     registrar(conexion, sesion["osm_id"], "borrar_usuario", objetivo=str(osm_id))
     return RedirectResponse("/coordinacion", status_code=303)
@@ -422,8 +463,86 @@ def exportar_josm(request: Request) -> Response:
                 )
             )
         zf.writestr("fotos.txt", "\n".join(lineas) + ("\n" if lineas else ""))
+        lineas_audio = []
+        for fila in _consultar_audios(request.app.state.db, filtros):
+            lineas_audio.append(
+                " | ".join(
+                    [
+                        f"id={int(fila['id'])}",
+                        f"osm_id={int(fila['osm_id'])}",
+                        f"lat={fila['lat']}",
+                        f"lon={fila['lon']}",
+                        f"fecha={fila['fecha']}",
+                        f"tipo_objeto={fila['tipo_objeto']}",
+                        f"id_objeto={fila['id_objeto']}",
+                        f"texto={fila['texto'] or ''}",
+                    ]
+                )
+            )
+        zf.writestr("audios.txt", "\n".join(lineas_audio) + ("\n" if lineas_audio else ""))
     return Response(
         buffer.getvalue(),
         media_type="application/zip",
         headers={"Content-Disposition": "attachment; filename=josm.zip"},
     )
+
+
+@router.get("/coordinacion/audios/{audio_id}")
+def ver_audio(audio_id: int, request: Request):
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute("SELECT * FROM audios WHERE id = ?", (audio_id,)).fetchone()
+    if fila is None:
+        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
+    registrar(request.app.state.db, sesion["osm_id"], "ver_audio", objetivo=str(audio_id))
+    audio = {
+        "id": int(fila["id"]),
+        "osm_id": int(fila["osm_id"]),
+        "fecha": fila["fecha"],
+        "lat": fila["lat"],
+        "lon": fila["lon"],
+        "tipo_objeto": fila["tipo_objeto"],
+        "id_objeto": fila["id_objeto"],
+        "formato": fila["formato"],
+        "duracion_segundos": fila["duracion_segundos"],
+        "texto": fila["texto"],
+        "tiene_archivo": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
+    }
+    return _pagina(
+        request,
+        "audio.html",
+        {"osm_id": int(sesion["osm_id"]), "audio": audio, "csrf": sesion["csrf"]},
+    )
+
+
+@router.get("/coordinacion/audios/{audio_id}/archivo")
+def archivo_audio(audio_id: int, request: Request) -> FileResponse:
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute(
+        "SELECT ruta, formato FROM audios WHERE id = ?",
+        (audio_id,),
+    ).fetchone()
+    if fila is None or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
+        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
+    registrar(request.app.state.db, sesion["osm_id"], "reproducir_audio", objetivo=str(audio_id))
+    tipo = "audio/ogg" if fila["formato"] == "ogg" else "audio/mp4"
+    return FileResponse(fila["ruta"], media_type=tipo)
+
+
+@router.post("/coordinacion/audios/{audio_id}/borrar")
+def borrar_audio_coord(
+    audio_id: int,
+    request: Request,
+    csrf: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    conexion = request.app.state.db
+    fila = conexion.execute("SELECT ruta FROM audios WHERE id = ?", (audio_id,)).fetchone()
+    if fila is None:
+        raise HTTPException(status_code=404, detail="No se encontró ese audio.")
+    if fila["ruta"] and os.path.isfile(fila["ruta"]):
+        os.remove(fila["ruta"])
+    conexion.execute("DELETE FROM audios WHERE id = ?", (audio_id,))
+    conexion.commit()
+    registrar(conexion, sesion["osm_id"], "borrar_audio", objetivo=str(audio_id))
+    return RedirectResponse("/coordinacion", status_code=303)

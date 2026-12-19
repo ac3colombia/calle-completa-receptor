@@ -8,6 +8,7 @@ __pycache__/
 *.sqlite-journal
 datos/
 modelos/*.onnx
+modelos/faster-whisper-tiny/
 *.age
 .coverage
 htmlcov/

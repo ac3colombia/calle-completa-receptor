@@ -44,8 +44,13 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("MAX_GB", "1")
     monkeypatch.setenv("MAX_FOTO_KB", "600")
     monkeypatch.setenv("MAX_FOTOS_DIA", "300")
+    monkeypatch.setenv("MAX_AUDIO_KB", "500")
+    monkeypatch.setenv("MAX_AUDIO_SEGUNDOS", "60")
+    monkeypatch.setenv("MAX_AUDIOS_DIA", "100")
+    monkeypatch.setenv("AUDIO_MODO", "guardar")
     monkeypatch.setenv("LIMITE_IP_POR_MINUTO", "60")
     monkeypatch.setenv("RETENCION_FOTOS_DIAS", "365")
+    monkeypatch.setenv("RETENCION_AUDIOS_DIAS", "90")
     monkeypatch.setenv("RUTA_DATOS", str(datos))
     monkeypatch.setenv("MODELOS_DIR", str(MODELOS))
     monkeypatch.setenv("OSM_API_BASE", base)
@@ -64,10 +69,15 @@ def entorno(tmp_path, monkeypatch):
         version="0.1.0",
         max_foto_kb=600,
         max_fotos_dia=300,
+        max_audio_kb=500,
+        max_audio_segundos=60,
+        max_audios_dia=100,
+        audio_modo="guardar",
         max_gb=1,
         usuarios_permitidos=frozenset(),
         modo_abierto=True,
         retencion_fotos_dias=365,
+        retencion_audios_dias=90,
         limite_ip_por_minuto=60,
         proxies_de_confianza=(),
         osm_api_base=base,
@@ -130,3 +140,16 @@ def subir(client: TestClient, token: str = "token-secreto-ejemplo", contenido: b
         data=datos,
         files={"archivo": ("foto.jpg", archivo, "image/jpeg")},
     )
+
+
+def aceptar_audio(client: TestClient, token: str = "token-secreto-ejemplo") -> None:
+    respuesta = client.post(
+        "/v1/aceptaciones",
+        headers=auth(token),
+        json={
+            "version_texto": "borrador-por-decidir",
+            "version_app": "1.0",
+            "autoriza_audio": True,
+        },
+    )
+    assert respuesta.status_code == 200, respuesta.text

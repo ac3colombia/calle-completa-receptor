@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from PIL import Image
 
 from receptor.aceptaciones import aceptacion_vigente
+from receptor.audios import borrar_audios_de_usuario
 from receptor.difuminar import ErrorDifuminado, difuminar
 from receptor.identidad import Identidad
 from receptor.limites import comprobar_tope_diario, comprobar_tope_disco, identidad_api
@@ -254,6 +255,11 @@ def borrar_mis_datos(
 ) -> dict:
     conexion = request.app.state.db
     borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)
+    audios_borrados = borrar_audios_de_usuario(conexion, identidad.osm_id)
     revocar_aceptaciones(conexion, identidad.osm_id)
-    log.info("user_data_deleted photos=%s", borradas)
-    return {"fotos_borradas": borradas, "aceptaciones_revocadas": True}
+    log.info("user_data_deleted photos=%s audios=%s", borradas, audios_borrados)
+    return {
+        "fotos_borradas": borradas,
+        "audios_borrados": audios_borrados,
+        "aceptaciones_revocadas": True,
+    }

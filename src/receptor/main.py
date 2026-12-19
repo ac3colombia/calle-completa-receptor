@@ -8,6 +8,7 @@ import logging
 from fastapi import FastAPI
 
 from receptor.aceptaciones import router as aceptaciones_router
+from receptor.audios import router as audios_router
 from receptor.config import Config, cargar_config
 from receptor.coordinacion import router as coordinacion_router
 from receptor.db import espacio_usado_bytes, inicializar
@@ -45,6 +46,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
+    app.include_router(audios_router)
     app.include_router(coordinacion_router)
 
     @app.middleware("http")

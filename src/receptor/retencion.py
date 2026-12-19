@@ -43,6 +43,23 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
         borradas_edad += 1
     conexion.commit()
 
+    limite_audio = ahora - timedelta(days=config.retencion_audios_dias)
+    limite_audio_iso = limite_audio.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    filas_audio = conexion.execute(
+        "SELECT id, ruta, guardado_en FROM audios WHERE guardado_en < ?",
+        (limite_audio_iso,),
+    ).fetchall()
+    audios_edad = 0
+    for fila in filas_audio:
+        if fila["ruta"] and os.path.isfile(fila["ruta"]):
+            try:
+                os.remove(fila["ruta"])
+            except OSError:
+                pass
+        conexion.execute("DELETE FROM audios WHERE id = ?", (fila["id"],))
+        audios_edad += 1
+    conexion.commit()
+
     huerfanos = 0
     corte = time.time() - 3600
     if os.path.isdir(config.ruta_cuarentena):
@@ -88,14 +105,37 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
                     pass
                 inconsistencias += 1
 
+    filas_audio = conexion.execute("SELECT id, ruta FROM audios").fetchall()
+    audios_conocidos = set()
+    for fila in filas_audio:
+        if not fila["ruta"]:
+            continue
+        audios_conocidos.add(os.path.abspath(fila["ruta"]))
+        if not os.path.isfile(fila["ruta"]):
+            conexion.execute("DELETE FROM audios WHERE id = ?", (fila["id"],))
+            inconsistencias += 1
+    conexion.commit()
+
+    if os.path.isdir(config.ruta_audios):
+        for nombre in os.listdir(config.ruta_audios):
+            ruta = os.path.abspath(os.path.join(config.ruta_audios, nombre))
+            if os.path.isfile(ruta) and ruta not in audios_conocidos:
+                try:
+                    os.remove(ruta)
+                except OSError:
+                    pass
+                inconsistencias += 1
+
     resumen = {
         "fotos_borradas_por_antiguedad": borradas_edad,
+        "audios_borrados_por_antiguedad": audios_edad,
         "huerfanos_borrados": huerfanos,
         "inconsistencias": inconsistencias,
     }
     log.info(
-        "retention photos_deleted=%s orphans_deleted=%s inconsistencies=%s",
+        "retention photos_deleted=%s audios_deleted=%s orphans_deleted=%s inconsistencies=%s",
         borradas_edad,
+        audios_edad,
         huerfanos,
         inconsistencias,
     )

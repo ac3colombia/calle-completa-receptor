@@ -20,6 +20,7 @@ ENLACES_EXTERNOS = frozenset(
 ENLACE_APP = "Sitio de la aplicación Calle Completa"
 FRASE_SIN_VOZ = "Hoy el servidor no recibe notas de voz"
 AVISO_PRUEBAS = "Servicio en pruebas. El texto legal definitivo aún no está aprobado."
+LINEA_VERSION_TEXTO = "Versión del texto de aceptación"
 
 
 def _cliente_con(entorno, **cambios):
@@ -69,11 +70,16 @@ def test_portada_audio_por_decidir(entorno):
         assert FRASE_SIN_VOZ not in cliente.get("/").text
 
 
-def test_portada_aviso_texto_borrador(entorno):
-    with _cliente_con(entorno, texto_aceptacion_version="borrador-por-decidir") as cliente:
-        assert AVISO_PRUEBAS in cliente.get("/").text
-    with _cliente_con(entorno, texto_aceptacion_version="v1") as cliente:
-        assert AVISO_PRUEBAS not in cliente.get("/").text
+def test_portada_sin_aviso_ni_version_del_texto(entorno):
+    # The public page must not show the draft notice or the acceptance-text version,
+    # even when the server still has the draft environment value.
+    for version_texto in ("borrador-por-decidir", "privacidad-2026-12", "v1"):
+        with _cliente_con(entorno, texto_aceptacion_version=version_texto) as cliente:
+            cuerpo = cliente.get("/").text
+            assert AVISO_PRUEBAS not in cuerpo
+            assert LINEA_VERSION_TEXTO not in cuerpo
+            assert f"Versión del texto de aceptación: {version_texto}" not in cuerpo
+            assert "Versión del servicio:" in cuerpo
 
 
 def test_portada_sin_recursos_externos(cliente):

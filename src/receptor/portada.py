@@ -40,7 +40,6 @@ def pagina_portada(request: Request):
             "dias_supresion": config.dias_supresion,
             "supresion_modo": config.supresion_modo,
             "audio_modo": config.audio_modo,
-            "texto_aceptacion_version": config.texto_aceptacion_version,
         },
     )
     return _cabeceras_publicas(respuesta)

@@ -33,7 +33,7 @@ def quiere_html(request: Request) -> bool:
     ruta = request.url.path
     if (
         ruta.startswith("/v1")
-        or ruta in {"/salud", "/robots.txt", "/statistics", "/statistics/"}
+        or ruta in {"/salud", "/robots.txt", "/banned_versions.txt", "/statistics", "/statistics/"}
     ):
         return False
     accept = request.headers.get("accept", "")

@@ -58,11 +58,6 @@
 
     <footer>
       <p>Versión del servicio: {{ version }}</p>
-      <p>Versión del texto de aceptación: {{ texto_aceptacion_version }}</p>
-      {% set version_texto = texto_aceptacion_version | lower %}
-      {% if "borrador" in version_texto or "por-decidir" in version_texto %}
-      <p class="aviso">Servicio en pruebas. El texto legal definitivo aún no está aprobado.</p>
-      {% endif %}
     </footer>
   </main>
 </body>

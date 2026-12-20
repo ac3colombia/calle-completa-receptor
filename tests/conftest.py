@@ -61,6 +61,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("OSM_OAUTH_CLIENT_SECRET", "secreto-oauth-prueba")
     monkeypatch.setenv("OSM_OAUTH_REDIRECT_URI", "http://testserver/coordinacion/retorno")
     monkeypatch.setenv("COORDINADORES", "303")
+    monkeypatch.setenv("COORDINACION_ABIERTA", "false")
     monkeypatch.setenv("SESION_COORD_SECRETO", "secreto-sesion-prueba")
     monkeypatch.setenv("COOKIE_COORD_SEGURA", "false")
     monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir")
@@ -90,6 +91,7 @@ def entorno(tmp_path, monkeypatch):
         osm_oauth_client_secret="secreto-oauth-prueba",
         osm_oauth_redirect_uri="http://testserver/coordinacion/retorno",
         coordinadores=frozenset({303}),
+        coordinacion_abierta=False,
         sesion_coord_secreto="secreto-sesion-prueba",
         cookie_coord_segura=False,
         ruta_datos=str(datos),

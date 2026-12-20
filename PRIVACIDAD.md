@@ -73,10 +73,10 @@ Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE
 ## Quién puede verlo
 
 - La persona autenticada puede ver su propia aceptación y pedir el borrado de sus datos.
-- Un coordinador cuyo id OSM esté en `COORDINADORES` puede ver las fotos difuminadas, oír un audio guardado o leer su texto, y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso sigue siendo el ingreso con OpenStreetMap más la lista `COORDINADORES`.
+- Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
 - `GET /` y `GET /salud` son públicos y no muestran datos personales.
 
-La lista inicial de coordinadores sigue POR_DECIDIR.
+La lista inicial de coordinadores sigue POR_DECIDIR. Abrir la coordinación a cualquier usuario OSM autenticado durante el piloto exige poner `COORDINACION_ABIERTA=true` en el entorno en vivo; el valor por defecto deja el acceso cerrado.
 
 ## Cómo pedir el borrado
 
@@ -105,6 +105,7 @@ El audio puede contener la voz de la persona y de quien esté cerca. Por eso pid
 - Número definitivo del límite por IP. Hoy el valor provisional es 60 peticiones por minuto.
 - Texto legal de la aceptación, aviso de la Ley 1581, responsable del tratamiento y canal de derechos.
 - Lista inicial de `COORDINADORES`.
+- Si el piloto deja `COORDINACION_ABIERTA` en `true` o vuelve a la lista cerrada. El valor por defecto es `false`.
 - Registro de la aplicación OAuth de coordinación, URL pública y URI de retorno.
 - Destino del respaldo y dónde se custodia `RESPALDO_CLAVE`. El cifrado del respaldo usa age.
 - Tiempo de conservación de la bitácora de auditoría.

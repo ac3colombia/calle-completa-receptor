@@ -40,6 +40,13 @@ def test_max_gb_por_defecto_es_20(monkeypatch, tmp_path):
     assert config.max_gb == 20.0
 
 
+def test_coordinacion_abierta_por_defecto_es_false(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.delenv("COORDINACION_ABIERTA", raising=False)
+    config = cargar_config()
+    assert config.coordinacion_abierta is False
+
+
 def test_plazos_de_procesado_por_defecto(monkeypatch, tmp_path):
     _entorno_minimo(monkeypatch, tmp_path)
     monkeypatch.delenv("DIAS_TRAS_PROCESADO", raising=False)

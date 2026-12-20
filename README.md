@@ -68,7 +68,8 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `OSM_OAUTH_CLIENT_ID` | App OAuth de coordinación. Vacío en el ejemplo. |
 | `OSM_OAUTH_CLIENT_SECRET` | Secreto de esa app. Solo en el entorno. |
 | `OSM_OAUTH_REDIRECT_URI` | URL de retorno. |
-| `COORDINADORES` | Ids OSM autorizados a `/coordinacion`. |
+| `COORDINADORES` | Ids OSM autorizados a `/coordinacion` cuando `COORDINACION_ABIERTA` es `false`. Una lista vacía no abre la coordinación. |
+| `COORDINACION_ABIERTA` | Por defecto `false`. Con `true`, cualquier usuario OSM autenticado con OAuth y `read_prefs` puede entrar a `/coordinacion`, aunque su id no esté en `COORDINADORES`. Producción permanece cerrada hasta que el entorno en vivo lo habilite. |
 | `SESION_COORD_SECRETO` | Firma de la cookie de sesión. |
 | `COOKIE_COORD_SEGURA` | Por defecto `true`. La cookie de coordinación lleva `Secure` y caduca a las 8 horas. En pruebas locales por HTTP puede ponerse `false`. |
 | `RESPALDO_CONSERVAR` | Cuántas copias cifradas se conservan. Por defecto 7. Al respaldar se borran las más viejas. Un dato borrado sigue en las copias hasta esa rotación. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. |
@@ -100,7 +101,7 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 ## Coordinación
 
-`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
+`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
 Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado.
 

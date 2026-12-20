@@ -31,6 +31,7 @@ from receptor.changesets import (
 from receptor.config import Config
 from receptor.coordinacion import iniciar_oauth, sesion_actual
 from receptor.limites import comprobar_limite_ip, identidad_api
+from receptor.paises import pais_de_changeset
 from receptor.procesado import ahora_utc, parse_utc
 
 log = logging.getLogger("receptor")
@@ -190,8 +191,15 @@ def _en_rango(creado: str, desde: str | None, hasta: str | None) -> bool:
     return True
 
 
+def _flotante(valor) -> float | None:
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return None
+
+
 def _item_guardado(item: dict, tags: dict) -> dict:
-    return {
+    guardado = {
         "id": entero(item.get("id")),
         "created_at": str(item.get("created_at") or ""),
         "changes_count": entero(item.get("changes_count")),
@@ -200,6 +208,14 @@ def _item_guardado(item: dict, tags: dict) -> dict:
         "deleted_count": entero(item.get("deleted_count")),
         "quest_type": str(tags.get("CalleCompleta:quest_type") or "").strip() or "sin_tipo",
     }
+    for clave in ("min_lat", "min_lon", "max_lat", "max_lon"):
+        numero = _flotante(item.get(clave))
+        if numero is not None:
+            guardado[clave] = numero
+    pais = pais_de_changeset(guardado)
+    if pais:
+        guardado["country"] = pais
+    return guardado
 
 
 def _cache_vacio() -> dict:
@@ -400,6 +416,88 @@ def historial_para_usuario(conexion, config: Config, osm_id: int) -> dict:
         }
 
 
+def _fecha_iso_app(valor: str | None) -> str:
+    """StreetComplete lastUpdate is ISO-8601 with offset, which the app parses as Instant."""
+    if valor:
+        try:
+            momento = parse_utc(valor)
+        except ValueError:
+            momento = datetime.now(timezone.utc)
+    else:
+        momento = datetime.now(timezone.utc)
+    return momento.astimezone(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+
+
+def _pais_de_item(item: dict) -> str | None:
+    guardado = str(item.get("country") or "").strip()
+    if guardado:
+        return guardado.split("-", 1)[0]
+    return pais_de_changeset(item)
+
+
+def agregar_app(historial: dict) -> dict:
+    """Build the StreetComplete statistics maps the Calle Completa parser requires."""
+    quest_types: dict[str, int] = {}
+    countries: dict[str, int] = {}
+    semana_tipos: dict[str, int] = {}
+    semana_paises: dict[str, int] = {}
+    fechas: set[str] = set()
+    fechas_recientes: set[str] = set()
+    hoy = _hoy_utc().date()
+    inicio_semana = (hoy - timedelta(days=DIAS_SEMANA - 1)).isoformat()
+    inicio_recientes = (hoy - timedelta(days=ACTIVE_DATES_RANGE - 1)).isoformat()
+    fin_hoy = hoy.isoformat()
+    for item in historial.get("changesets") or []:
+        creado = str(item.get("created_at") or "")
+        if not _en_rango(creado, None, None):
+            continue
+        cambios = entero(item.get("changes_count"))
+        tipo = str(item.get("quest_type") or "sin_tipo")
+        quest_types[tipo] = quest_types.get(tipo, 0) + cambios
+        pais = _pais_de_item(item)
+        if pais:
+            countries[pais] = countries.get(pais, 0) + cambios
+        dia = creado[:10]
+        fechas.add(dia)
+        if inicio_semana <= dia <= fin_hoy:
+            semana_tipos[tipo] = semana_tipos.get(tipo, 0) + cambios
+            if pais:
+                semana_paises[pais] = semana_paises.get(pais, 0) + cambios
+        if inicio_recientes <= dia <= fin_hoy:
+            fechas_recientes.add(dia)
+    return {
+        "questTypes": quest_types,
+        "countries": countries,
+        "daysActive": len(fechas),
+        "currentWeekQuestTypes": semana_tipos,
+        "currentWeekCountries": semana_paises,
+        "activeDates": sorted(fechas_recientes),
+    }
+
+
+def armar_respuesta_app(consulta: dict) -> dict:
+    """JSON shape of GET /statistics/?user_id= as parsed by Calle Completa."""
+    agregado = agregar_app(consulta["historial"])
+    sin_datos = consulta.get("actualizado_en") is None and bool(consulta.get("aviso"))
+    return {
+        "questTypes": agregado["questTypes"],
+        "countries": agregado["countries"],
+        "countryRanks": {},
+        # No global ranking table: StreetComplete uses -1 when the user is unranked.
+        "rank": -1,
+        "currentWeekRank": -1,
+        "currentWeekQuestTypes": agregado["currentWeekQuestTypes"],
+        "currentWeekCountries": agregado["currentWeekCountries"],
+        "currentWeekCountryRanks": {},
+        "daysActive": agregado["daysActive"],
+        "activeDatesRange": ACTIVE_DATES_RANGE,
+        "activeDates": agregado["activeDates"],
+        "lastUpdate": _fecha_iso_app(consulta.get("actualizado_en")),
+        # If OSM failed and nothing is cached, keep the app from replacing local stats.
+        "isAnalyzing": sin_datos,
+    }
+
+
 def armar_respuesta(osm_id: int, rango: dict, consulta: dict) -> dict:
     agregado = agregar(consulta["historial"], rango.get("desde"), rango.get("hasta"))
     quest_types = agregado["quest_types"]
@@ -452,6 +550,22 @@ def _json_estadisticas(request: Request, osm_id: int) -> JSONResponse:
     rango = parse_rango(request.query_params)
     consulta = _consulta_o_404(request.app.state.db, request.app.state.config, osm_id)
     return JSONResponse(armar_respuesta(osm_id, rango, consulta))
+
+
+def _json_app(request: Request) -> JSONResponse:
+    """Same query as the app: GET .../statistics/?user_id=<osm id>. Any User-Agent is accepted."""
+    comprobar_limite_ip(request)
+    osm_id = _osm_id_valido(request.query_params.get("user_id"))
+    if osm_id is None:
+        raise HTTPException(status_code=400, detail="Missing user_id parameter")
+    consulta = _consulta_o_404(request.app.state.db, request.app.state.config, osm_id)
+    return JSONResponse(armar_respuesta_app(consulta))
+
+
+@router.get("/statistics/")
+@router.get("/statistics")
+def api_estadisticas_app(request: Request):
+    return _json_app(request)
 
 
 @router.get("/v1/estadisticas")

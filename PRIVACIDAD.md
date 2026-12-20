@@ -51,7 +51,7 @@ La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acc
 
 Para el reporte del mapatón el servicio guarda un resumen de changesets públicos de OpenStreetMap: identificadores, conteos y, cuando la descarga del contenido funciona, el desglose por tipo de elemento. Ese resumen no incluye el token de nadie. La descarga es de solo lectura.
 
-Para las estadísticas personales el servicio guarda, por id OSM, los changesets públicos de esa persona que llevan marca de Calle Completa: identificador, fechas, conteos y tipo de pregunta. No guarda el token. `GET /v1/estadisticas?user_id=` es público porque esos changesets ya son públicos en OpenStreetMap. No publica un ranking.
+Para las estadísticas personales el servicio guarda, por id OSM, los changesets públicos de esa persona que llevan marca de Calle Completa: identificador, fechas, conteos, tipo de pregunta y el rectángulo público del changeset, usado para el país. No guarda el token. `GET /statistics/?user_id=` y `GET /v1/estadisticas?user_id=` son públicos porque esos changesets ya son públicos en OpenStreetMap. No publica un ranking.
 
 ## Token de OpenStreetMap
 
@@ -99,7 +99,7 @@ Cuánto tiempo se conserva la bitácora de auditoría sigue sin fijarse en este 
 - La persona autenticada puede ver su propia aceptación y pedir el borrado de sus datos.
 - Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, ver el reporte del mapatón y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
 - `GET /` y `GET /salud` son públicos y no muestran datos personales. El reporte del mapatón no es público.
-- Cualquier persona puede pedir `GET /v1/estadisticas?user_id=` y leer el resumen agregado de changesets públicos de Calle Completa de ese id OSM. Quien entra con OpenStreetMap ve su propio resumen en `/estadisticas`. `GET /v1/estadisticas/mia` exige el token OSM de quien llama.
+- Cualquier persona puede pedir `GET /statistics/?user_id=` o `GET /v1/estadisticas?user_id=` y leer el resumen agregado de changesets públicos de Calle Completa de ese id OSM. Quien entra con OpenStreetMap ve su propio resumen en `/estadisticas`. `GET /v1/estadisticas/mia` exige el token OSM de quien llama.
 
 La lista inicial de coordinadores no se publica en este aviso. Abrir la coordinación a cualquier usuario OSM autenticado exige poner `COORDINACION_ABIERTA=true` en el entorno; el valor por defecto deja el acceso cerrado.
 

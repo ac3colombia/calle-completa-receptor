@@ -57,6 +57,6 @@ def hoja_estilos_portada(request: Request):
 def robots_txt():
     # Keep crawlers out of coordinator pages and the authenticated API.
     return PlainTextResponse(
-        "User-agent: *\nDisallow: /coordinacion\nDisallow: /estadisticas\nDisallow: /v1/\n",
+        "User-agent: *\nDisallow: /coordinacion\nDisallow: /estadisticas\nDisallow: /statistics\nDisallow: /v1/\n",
         media_type="text/plain; charset=utf-8",
     )

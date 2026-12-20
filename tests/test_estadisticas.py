@@ -264,3 +264,84 @@ def test_semana_actual_usa_changesets_recientes(cliente):
     dias = cliente.get("/v1/estadisticas?user_id=101&dias=7").json()
     assert dias["changes"] == 5
     assert dias["rango"]["dias"] == 7
+
+
+CAMPOS_APP = {
+    "questTypes",
+    "countries",
+    "countryRanks",
+    "rank",
+    "currentWeekRank",
+    "currentWeekQuestTypes",
+    "currentWeekCountries",
+    "currentWeekCountryRanks",
+    "daysActive",
+    "activeDatesRange",
+    "activeDates",
+    "lastUpdate",
+    "isAnalyzing",
+}
+
+
+def test_statistics_app_acepta_user_agent_calle_completa(cliente):
+    hoy = datetime.now(timezone.utc).date().isoformat()
+    cliente.entorno["estado"].changesets = [
+        {**CHANGESET_CALLE, "created_at": f"{hoy}T15:00:00Z"},
+        CHANGESET_AJENO,
+    ]
+    respuesta = cliente.get(
+        "/statistics/?user_id=101",
+        headers={"User-Agent": "CalleCompleta 62.1", "Accept": "application/json"},
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"].startswith("application/json")
+    cuerpo = respuesta.json()
+    assert CAMPOS_APP <= set(cuerpo)
+    assert cuerpo["questTypes"] == {"surface": 4}
+    assert cuerpo["countries"] == {"CO": 4}
+    assert cuerpo["countryRanks"] == {}
+    assert cuerpo["rank"] == -1
+    assert cuerpo["currentWeekRank"] == -1
+    assert cuerpo["currentWeekQuestTypes"] == {"surface": 4}
+    assert cuerpo["currentWeekCountries"] == {"CO": 4}
+    assert cuerpo["currentWeekCountryRanks"] == {}
+    assert cuerpo["daysActive"] == 1
+    assert cuerpo["activeDatesRange"] == 100
+    assert cuerpo["activeDates"] == [hoy]
+    assert cuerpo["isAnalyzing"] is False
+    datetime.fromisoformat(cuerpo["lastUpdate"])
+    assert "user_id" not in cuerpo
+    otra = cliente.get("/statistics?user_id=101", headers={"User-Agent": "CalleCompleta 1.0"})
+    assert otra.status_code == 200
+    assert otra.json()["questTypes"] == {"surface": 4}
+    streetcomplete = cliente.get(
+        "/statistics/?user_id=101",
+        headers={"User-Agent": "StreetComplete 60.0"},
+    )
+    assert streetcomplete.status_code == 200
+
+
+def test_statistics_app_sin_user_agent_streetcomplete(cliente):
+    respuesta = cliente.get("/statistics/?user_id=101")
+    assert respuesta.status_code == 200
+    assert respuesta.json()["questTypes"]["surface"] == 4
+    falta = cliente.get("/statistics/", headers={"Accept": "text/html"})
+    assert falta.status_code == 400
+    assert falta.headers["content-type"].startswith("application/json")
+    v1 = cliente.get("/v1/estadisticas?user_id=101")
+    assert v1.status_code == 200
+    assert v1.json()["changes"] == 4
+
+
+def test_statistics_app_si_osm_falla_sin_cache_no_pisa_el_perfil(cliente):
+    cliente.entorno["estado"].fallar_changesets = True
+    respuesta = cliente.get(
+        "/statistics/?user_id=101",
+        headers={"User-Agent": "CalleCompleta 62.1"},
+    )
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert cuerpo["isAnalyzing"] is True
+    assert cuerpo["questTypes"] == {}
+    assert cuerpo["countries"] == {}
+    datetime.fromisoformat(cuerpo["lastUpdate"])

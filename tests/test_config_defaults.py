@@ -11,6 +11,9 @@ def _entorno_minimo(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("MODELOS_DIR", str(tmp_path / "modelos"))
     monkeypatch.setenv("USUARIOS_PERMITIDOS", "101")
     monkeypatch.delenv("MAX_AUDIOS_DIA", raising=False)
+    monkeypatch.delenv("MAX_TRAZA_KB", raising=False)
+    monkeypatch.delenv("MAX_TRAZA_PUNTOS", raising=False)
+    monkeypatch.delenv("MAX_TRAZAS_DIA", raising=False)
     monkeypatch.delenv("MAX_GB", raising=False)
 
 
@@ -32,6 +35,14 @@ def test_audio_modo_por_decidir_sigue_siendo_opcion_explicita(monkeypatch, tmp_p
     monkeypatch.setenv("AUDIO_MODO", "POR_DECIDIR")
     config = cargar_config()
     assert config.audio_modo == "POR_DECIDIR"
+
+
+def test_topes_de_traza_por_defecto(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    config = cargar_config()
+    assert config.max_traza_kb == 2048
+    assert config.max_traza_puntos == 50000
+    assert config.max_trazas_dia == 20
 
 
 def test_max_gb_por_defecto_es_20(monkeypatch, tmp_path):

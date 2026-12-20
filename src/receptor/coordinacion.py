@@ -187,6 +187,33 @@ def _consultar_audios(conexion, filtros: dict):
     return conexion.execute(sql, args).fetchall()
 
 
+def _consultar_trazas(conexion, filtros: dict):
+    sql = "SELECT * FROM trazas WHERE 1=1"
+    args: list = []
+    if filtros["fecha_desde"]:
+        sql += " AND fecha >= ?"
+        args.append(filtros["fecha_desde"])
+    if filtros["fecha_hasta"]:
+        sql += " AND fecha <= ?"
+        args.append(filtros["fecha_hasta"])
+    # A trace matches a rectangle when its bounding box overlaps the filter.
+    if filtros["lat_min"] is not None:
+        sql += " AND lat_max >= ?"
+        args.append(filtros["lat_min"])
+    if filtros["lat_max"] is not None:
+        sql += " AND lat_min <= ?"
+        args.append(filtros["lat_max"])
+    if filtros["lon_min"] is not None:
+        sql += " AND lon_max >= ?"
+        args.append(filtros["lon_min"])
+    if filtros["lon_max"] is not None:
+        sql += " AND lon_min <= ?"
+        args.append(filtros["lon_max"])
+    sql, args = _filtrar_estado(sql, args, filtros)
+    sql += " ORDER BY fecha DESC, id DESC"
+    return conexion.execute(sql, args).fetchall()
+
+
 def _detalle_filtros(filtros: dict) -> str:
     partes = []
     for clave, valor in filtros.items():
@@ -232,6 +259,7 @@ def pagina_coordinacion(request: Request):
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
     filas_audio = _consultar_audios(request.app.state.db, filtros)
+    filas_traza = _consultar_trazas(request.app.state.db, filtros)
     registrar(
         request.app.state.db,
         sesion["osm_id"],
@@ -267,6 +295,21 @@ def pagina_coordinacion(request: Request):
         }
         for fila in filas_audio
     ]
+    trazas = [
+        {
+            "id": int(fila["id"]),
+            "osm_id": int(fila["osm_id"]),
+            "fecha": fila["fecha"],
+            "puntos": int(fila["puntos"]),
+            "lat_min": fila["lat_min"],
+            "lat_max": fila["lat_max"],
+            "lon_min": fila["lon_min"],
+            "lon_max": fila["lon_max"],
+            "estado": estado_de(fila),
+            "fecha_borrado": fecha_borrado(fila, config),
+        }
+        for fila in filas_traza
+    ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
     return _pagina(
         request,
@@ -276,6 +319,7 @@ def pagina_coordinacion(request: Request):
             "filtros": filtros,
             "fotos": fotos,
             "audios": audios,
+            "trazas": trazas,
             "consulta": consulta,
             "csrf": sesion["csrf"],
         },
@@ -581,11 +625,15 @@ def procesar_usuario_coord(
     cuando = ahora_utc()
     fotos = conexion.execute("SELECT id FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
     audios = conexion.execute("SELECT id FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    trazas = conexion.execute("SELECT id FROM trazas WHERE osm_id = ?", (osm_id,)).fetchall()
     for fila in fotos:
         marcar(conexion, "fotos", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
         registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     for fila in audios:
         marcar(conexion, "audios", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
+        registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
+    for fila in trazas:
+        marcar(conexion, "trazas", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
         registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     revocar_aceptaciones(conexion, osm_id)
     conexion.commit()
@@ -735,3 +783,56 @@ def deshacer_audio(
     conexion.commit()
     registrar(conexion, sesion["osm_id"], "deshacer_procesado", objetivo=str(audio_id))
     return RedirectResponse(f"/coordinacion/audios/{audio_id}", status_code=303)
+
+
+def _traza_visible(conexion, traza_id: int):
+    fila = conexion.execute("SELECT * FROM trazas WHERE id = ?", (traza_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    return fila
+
+
+@router.get("/coordinacion/trazas/{traza_id}")
+def ver_traza(traza_id: int, request: Request):
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute("SELECT * FROM trazas WHERE id = ?", (traza_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    registrar(request.app.state.db, sesion["osm_id"], "ver_traza", objetivo=str(traza_id))
+    traza = {
+        "id": int(fila["id"]),
+        "osm_id": int(fila["osm_id"]),
+        "fecha": fila["fecha"],
+        "puntos": int(fila["puntos"]),
+        "lat_min": fila["lat_min"],
+        "lat_max": fila["lat_max"],
+        "lon_min": fila["lon_min"],
+        "lon_max": fila["lon_max"],
+        "version_gpx": fila["version_gpx"],
+        "tiene_archivo": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
+        "estado": estado_de(fila),
+        "fecha_borrado": fecha_borrado(fila, request.app.state.config),
+        "motivo_procesado": fila["motivo_procesado"],
+    }
+    return _pagina(
+        request,
+        "traza.html",
+        {"osm_id": int(sesion["osm_id"]), "traza": traza, "csrf": sesion["csrf"]},
+    )
+
+
+@router.get("/coordinacion/trazas/{traza_id}/archivo")
+def archivo_traza(traza_id: int, request: Request) -> FileResponse:
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute(
+        "SELECT ruta, motivo_procesado FROM trazas WHERE id = ?",
+        (traza_id,),
+    ).fetchone()
+    if fila is None or oculto(fila) or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    registrar(request.app.state.db, sesion["osm_id"], "descargar_traza", objetivo=str(traza_id))
+    return FileResponse(
+        fila["ruta"],
+        media_type="application/gpx+xml",
+        filename=f"traza-{traza_id}.gpx",
+    )

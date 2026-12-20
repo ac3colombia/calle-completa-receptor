@@ -71,11 +71,31 @@ CREATE TABLE IF NOT EXISTS audios (
     motivo_procesado TEXT
 );
 
+CREATE TABLE IF NOT EXISTS trazas (
+    id INTEGER PRIMARY KEY,
+    osm_id INTEGER NOT NULL,
+    osm_usuario TEXT NOT NULL,
+    ruta TEXT NOT NULL,
+    puntos INTEGER NOT NULL,
+    lat_min REAL NOT NULL,
+    lat_max REAL NOT NULL,
+    lon_min REAL NOT NULL,
+    lon_max REAL NOT NULL,
+    fecha TEXT NOT NULL,
+    version_gpx TEXT NOT NULL,
+    guardado_en TEXT NOT NULL,
+    procesado_en TEXT,
+    procesado_por INTEGER,
+    motivo_procesado TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_aceptaciones_usuario ON aceptaciones (osm_id, fecha_utc);
 CREATE INDEX IF NOT EXISTS idx_fotos_usuario ON fotos (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_fotos_guardado ON fotos (guardado_en);
 CREATE INDEX IF NOT EXISTS idx_audios_usuario ON audios (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_audios_guardado ON audios (guardado_en);
+CREATE INDEX IF NOT EXISTS idx_trazas_usuario ON trazas (osm_id, guardado_en);
+CREATE INDEX IF NOT EXISTS idx_trazas_guardado ON trazas (guardado_en);
 """
 
 
@@ -84,6 +104,7 @@ def preparar_directorios(config: Config) -> None:
     os.makedirs(config.ruta_cuarentena, exist_ok=True)
     os.makedirs(config.ruta_fotos, exist_ok=True)
     os.makedirs(config.ruta_audios, exist_ok=True)
+    os.makedirs(config.ruta_trazas, exist_ok=True)
 
 
 def conectar(config: Config) -> sqlite3.Connection:
@@ -111,7 +132,9 @@ def migrar(conexion: sqlite3.Connection) -> None:
             "ALTER TABLE aceptaciones ADD COLUMN autoriza_audio INTEGER NOT NULL DEFAULT 0"
         )
     # Null procesado_en means the row is still pending. Existing rows stay pending.
-    for tabla in ("fotos", "audios"):
+    for tabla in ("fotos", "audios", "trazas"):
+        if tabla not in {fila[0] for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+            continue
         _agregar_columna(conexion, tabla, "procesado_en", "TEXT")
         _agregar_columna(conexion, tabla, "procesado_por", "INTEGER")
         _agregar_columna(conexion, tabla, "motivo_procesado", "TEXT")
@@ -143,7 +166,7 @@ def espacio_usado_bytes(config: Config) -> int:
     total = 0
     if os.path.isfile(config.ruta_sqlite):
         total += os.path.getsize(config.ruta_sqlite)
-    for raiz in (config.ruta_fotos, config.ruta_audios):
+    for raiz in (config.ruta_fotos, config.ruta_audios, config.ruta_trazas):
         if not os.path.isdir(raiz):
             continue
         for dirpath, _dirnames, filenames in os.walk(raiz):

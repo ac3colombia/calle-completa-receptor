@@ -67,7 +67,7 @@ def marcar(
 ) -> None:
     if motivo not in MOTIVOS:
         raise ValueError(motivo)
-    if tabla not in {"fotos", "audios"}:
+    if tabla not in {"fotos", "audios", "trazas"}:
         raise ValueError(tabla)
     conexion.execute(
         f"""
@@ -80,7 +80,7 @@ def marcar(
 
 
 def deshacer(conexion, tabla: str, fila_id: int) -> bool:
-    if tabla not in {"fotos", "audios"}:
+    if tabla not in {"fotos", "audios", "trazas"}:
         raise ValueError(tabla)
     fila = conexion.execute(
         f"SELECT procesado_en, motivo_procesado FROM {tabla} WHERE id = ?",

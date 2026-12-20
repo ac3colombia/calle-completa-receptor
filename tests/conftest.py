@@ -48,6 +48,9 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("MAX_AUDIO_SEGUNDOS", "60")
     monkeypatch.setenv("MAX_AUDIOS_DIA", "100")
     monkeypatch.setenv("AUDIO_MODO", "guardar")
+    monkeypatch.setenv("MAX_TRAZA_KB", "2048")
+    monkeypatch.setenv("MAX_TRAZA_PUNTOS", "50000")
+    monkeypatch.setenv("MAX_TRAZAS_DIA", "20")
     monkeypatch.setenv("LIMITE_IP_POR_MINUTO", "60")
     monkeypatch.setenv("DIAS_TRAS_PROCESADO", "30")
     monkeypatch.setenv("RETENCION_MAXIMA_DIAS", "180")
@@ -76,6 +79,9 @@ def entorno(tmp_path, monkeypatch):
         max_audio_segundos=60,
         max_audios_dia=100,
         audio_modo="guardar",
+        max_traza_kb=2048,
+        max_traza_puntos=50000,
+        max_trazas_dia=20,
         max_gb=1,
         usuarios_permitidos=frozenset(),
         modo_abierto=True,

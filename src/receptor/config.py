@@ -105,6 +105,14 @@ class Config:
     respaldo_clave: str
     texto_aceptacion_version: str
     modelos_dir: str
+    mapillary_usuario: str
+    mapillary_token: str
+    mapillary_organizacion: str
+
+    @property
+    def mapillary_activa(self) -> bool:
+        # Upload stays off until both the account name and the token are set.
+        return bool(self.mapillary_usuario and self.mapillary_token)
 
     @property
     def ruta_sqlite(self) -> str:
@@ -196,4 +204,7 @@ def cargar_config() -> Config:
         respaldo_clave=_texto("RESPALDO_CLAVE"),
         texto_aceptacion_version=_texto("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir"),
         modelos_dir=modelos_dir,
+        mapillary_usuario=_texto("MAPILLARY_USUARIO"),
+        mapillary_token=_texto("MAPILLARY_TOKEN"),
+        mapillary_organizacion=_texto("MAPILLARY_ORGANIZACION"),
     )

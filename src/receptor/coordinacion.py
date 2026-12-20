@@ -22,6 +22,7 @@ from receptor.auditoria import registrar
 from receptor.fotos import revocar_aceptaciones
 from receptor.identidad import Identidad, consultar_osm
 from receptor.limites import comprobar_limite_ip
+from receptor.mapillary import crear_subidor, ejecutar_lote, foto_revisada, resumen_lote
 from receptor.procesado import (
     ahora_utc,
     deshacer,
@@ -323,6 +324,7 @@ def pagina_coordinacion(request: Request):
         for fila in filas_traza
     ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
+    lote = resumen_lote(request.app.state.db)
     return _pagina(
         request,
         "lista.html",
@@ -334,6 +336,8 @@ def pagina_coordinacion(request: Request):
             "trazas": trazas,
             "consulta": consulta,
             "csrf": sesion["csrf"],
+            "mapillary_activa": config.mapillary_activa,
+            "mapillary": lote,
         },
     )
 
@@ -466,6 +470,7 @@ def ver_foto(foto_id: int, request: Request):
         "motivo_procesado": fila["motivo_procesado"],
         "tiene_imagen": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
         "publicada_en": fila["publicada_en"],
+        "revisada_mapillary": foto_revisada(fila),
         "puede_deshacer": bool(fila["procesado_en"]) and fila["motivo_procesado"] == "uso_terminado",
     }
     return _pagina(
@@ -649,6 +654,36 @@ def procesar_usuario_coord(
         registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     revocar_aceptaciones(conexion, osm_id)
     conexion.commit()
+    return RedirectResponse("/coordinacion", status_code=303)
+
+
+@router.post("/coordinacion/mapillary")
+def subir_lote_mapillary(
+    request: Request,
+    csrf: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    config = request.app.state.config
+    if not config.mapillary_activa:
+        raise HTTPException(
+            status_code=503,
+            detail="La subida a Mapillary está apagada hasta configurar las variables del servidor.",
+        )
+    subidor = getattr(request.app.state, "subidor_mapillary", None) or crear_subidor(config)
+    # The button uploads the current reviewed batch without waiting for Sunday.
+    resultado = ejecutar_lote(
+        config,
+        request.app.state.db,
+        subidor,
+        exigir_domingo=False,
+    )
+    registrar(
+        request.app.state.db,
+        sesion["osm_id"],
+        "subir_mapillary",
+        detalle=f"subidas={resultado['subidas']},fallidas={resultado['fallidas']}",
+    )
     return RedirectResponse("/coordinacion", status_code=303)
 
 

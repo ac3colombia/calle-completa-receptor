@@ -105,6 +105,9 @@ def entorno(tmp_path, monkeypatch):
         respaldo_clave="AGE-SECRET-KEY-PRUEBA-NO-REAL",
         texto_aceptacion_version="borrador-por-decidir",
         modelos_dir=str(MODELOS),
+        mapillary_usuario="",
+        mapillary_token="",
+        mapillary_organizacion="",
     )
     yield {"config": config, "estado": estado, "datos": datos, "base": base, "tmp": tmp_path}
     servidor.shutdown()

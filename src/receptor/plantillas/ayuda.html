@@ -39,13 +39,14 @@
         <li><a href="#procesado">Estado procesado</a></li>
         <li><a href="#difuminado">Revisión del difuminado</a></li>
         <li><a href="#josm">ZIP para JOSM</a></li>
+        <li><a href="#mapillary">Mapillary</a></li>
         <li><a href="#reporte">Reporte del mapatón</a></li>
       </ol>
     </nav>
 
     <h2 id="que-es">Qué es la coordinación</h2>
     <p>La coordinación es la parte privada del servidor. Ahí una persona autorizada entra con su cuenta de OpenStreetMap y revisa lo que la aplicación Calle Completa envió: fotos ya difuminadas, notas de voz y, si las hay, trazas GPX del recorrido.</p>
-    <p>Desde esa pantalla se puede filtrar la lista, abrir cada ítem, marcar lo que ya se usó, descargar un ZIP para JOSM y abrir el reporte del mapatón. Cada consulta queda registrada. El servidor no edita OpenStreetMap.</p>
+    <p>Desde esa pantalla se puede filtrar la lista, abrir cada ítem, marcar lo que ya se usó, descargar un ZIP para JOSM, subir el lote revisado a Mapillary cuando esa opción está encendida, y abrir el reporte del mapatón. Cada consulta queda registrada. El servidor no edita OpenStreetMap.</p>
 
     <h2 id="id-osm">El id OSM de la sesión</h2>
     <p>Cuando entra, la página muestra «Id OSM» seguido de un número. Ese número es el identificador numérico de la cuenta de OpenStreetMap con la que usted inició sesión. No es el nombre de usuario y no es el id de una foto.</p>
@@ -86,6 +87,10 @@
     <h2 id="josm">ZIP para JOSM</h2>
     <p>El enlace «Descargar ZIP para JOSM» arma un archivo con las fotos difuminadas que coinciden con el filtro actual. Cada foto lleva la posición, y la dirección de la cámara si existe, en una copia de los metadatos. El ZIP también trae fotos.txt y audios.txt. No incluye archivos de audio, originales ni claves de acceso.</p>
     <p>Ese ZIP sirve para abrir las fotos en JOSM sobre el mapa. El servidor no escribe nada en OpenStreetMap.</p>
+
+    <h2 id="mapillary">Mapillary</h2>
+    <p>Si el servidor tiene configurada la cuenta de Mapillary, la lista muestra el lote de fotos ya revisadas. Revisada quiere decir que el difuminado quedó bien y que se marcó «Terminé de usar». El lote sale el domingo siguiente a esa revisión, hora de Bogotá. El botón «Subir lote revisado a Mapillary» lo envía ahora, sin esperar al domingo. Si la subida está apagada, la página lo dice y no se envía ninguna foto.</p>
+    <p>La foto guardada en este servidor sigue sin la posición en el archivo. La copia que se envía sí lleva la posición y la hora. Una foto queda publicada solo si la subida termina bien. Si falla, se puede reintentar.</p>
 
     <h2 id="reporte">Reporte del mapatón</h2>
     <p>El enlace «Reporte del mapatón» abre <a href="/coordinacion/reporte">/coordinacion/reporte</a>. Usa la misma sesión de coordinación. Ahí se elige un período de fechas, de hasta 31 días, y se ven los conteos de fotos, audios, trazas y usuarios OSM.</p>

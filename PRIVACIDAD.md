@@ -23,7 +23,7 @@ Cuando se acepta una foto, el servicio guarda solo el JPEG ya difuminado y, en l
 - fecha de guardado
 - estado pendiente o procesado: `procesado_en`, `procesado_por` y `motivo_procesado`
 - si el coordinador respondió que el difuminado quedó bien (`difuminado_ok`)
-- `publicada_en`, un texto corto que solo se registra. Este servidor no publica nada.
+- `publicada_en`, la fecha UTC en que la foto se subió a Mapillary. Queda vacía mientras la foto no se haya subido.
 
 Cuando se acepta una nota de voz, el servicio guarda en la base el id, el id y el nombre de usuario OSM, latitud, longitud, fecha, tipo e id de objeto OSM si vinieron, formato, duración, fecha de guardado y el mismo estado pendiente o procesado. Según `AUDIO_MODO`:
 
@@ -45,7 +45,7 @@ La traza pide la misma aceptación vigente y no revocada que las fotos, y `autor
 
 Procesado significa que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita. Los motivos son `uso_terminado`, `solicitud_titular` y `difuminado_deficiente`.
 
-La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular` y `reporte_mapaton`.
+La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular`, `reporte_mapaton` y `subir_mapillary`.
 
 Para el reporte del mapatón el servicio guarda un resumen de changesets públicos de OpenStreetMap: identificadores, conteos y, cuando la descarga del contenido funciona, el desglose por tipo de elemento. Ese resumen no incluye el token de nadie. La descarga es de solo lectura.
 
@@ -62,12 +62,15 @@ La app Calle Completa envía al servidor el token de OpenStreetMap de la persona
 - Si `AUDIO_MODO` es `solo_texto` y la transcripción falla, no queda el audio, ni el texto, ni la fila.
 - El original de la traza GPX no se conserva. Solo existe en cuarentena mientras dura la subida. El archivo guardado no lleva autor, nombre ni descripción del GPX original.
 - El servicio no crea notas, changesets ni etiquetas en OpenStreetMap.
+- El token de Mapillary no se escribe en el repositorio, ni en la base, ni en los logs.
 
 La caché de identidad vive solo en memoria, 10 minutos, con el hash del token. Al reiniciar el proceso, la caché se vacía.
 
 ## Para qué
 
 Las fotos difuminadas y las notas de voz sirven para revisar el trabajo de campo de Calle Completa. La traza GPX sirve para saber por dónde se recorrió el mapatón. Si un coordinador lo pide, el ZIP de JOSM lleva las fotos y, en `audios.txt`, el texto de cada nota. No lleva los archivos de audio ni las trazas. Un coordinador puede ver que una traza existe y descargar el GPX. El reporte `/coordinacion/reporte` muestra el mapa, las trazas, las fotos, los audios, los conteos y el resumen de changesets. El área mapeada que muestra es aproximada. La aceptación deja constancia de que la persona autorizó el guardado de fotos. El audio pide además `autoriza_audio`. La traza pide `autoriza_guardar`.
+
+Si `MAPILLARY_USUARIO` y `MAPILLARY_TOKEN` están configurados en el servidor, las fotos ya revisadas por un coordinador pueden subirse en lote a la cuenta de Mapillary `ac3colombia`. La revisión exige difuminado aceptado y la marca «Terminé de usar». El JPEG que permanece en este servidor sigue sin GPS en el EXIF. La copia que sale hacia Mapillary lleva la posición y la hora de captura. El token de Mapillary vive solo en el entorno del servidor. Mientras esas variables estén vacías, no se envía ninguna foto. El contacto de esa cuenta es `contacto@ac3.org.co`.
 
 ## Cuánto tiempo
 

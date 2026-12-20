@@ -1,6 +1,6 @@
 #!/bin/sh
 # Encrypted backup of acceptance rows only.
-# Reads RESPALDO_CLAVE from the environment. Does not copy photos, audios, or quarantine.
+# Reads RESPALDO_CLAVE from the environment. Does not copy photos, audios, traces, or quarantine.
 # The key is not passed as a visible age argument when it is an identity.
 set -eu
 
@@ -34,7 +34,7 @@ fuente = sqlite3.connect(origen)
 copia = sqlite3.connect(destino)
 fuente.backup(copia)
 fuente.close()
-for tabla in ("fotos", "audios", "auditoria"):
+for tabla in ("fotos", "audios", "trazas", "auditoria"):
     copia.execute(f"DROP TABLE IF EXISTS {tabla}")
 copia.commit()
 # VACUUM drops leftover pages from tables that are not part of the backup.
@@ -92,6 +92,6 @@ echo "Respaldo escrito."
 # Restore, without printing the key:
 # 1. age --decrypt -i identidad.txt -o respaldo.tar respaldo-....tar.age
 # 2. Stop the web and retention services.
-# 3. Restore only the aceptaciones table from receptor.sqlite in the archive. Photos and audios are not in the backup.
+# 3. Restore only the aceptaciones table from receptor.sqlite in the archive. Photos, audios, and traces are not in the backup.
 # 4. Start the services.
 # 5. Check GET /salud.

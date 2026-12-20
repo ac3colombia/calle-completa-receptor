@@ -64,6 +64,20 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
             audios_pendientes += 1
     conexion.commit()
 
+    trazas_procesadas = 0
+    trazas_pendientes = 0
+    for fila in conexion.execute("SELECT * FROM trazas").fetchall():
+        if not vencio(fila, config, ahora):
+            continue
+        _borrar_fila(conexion, "trazas", fila)
+        if fila["motivo_procesado"] == "solicitud_titular":
+            solicitudes += 1
+        elif fila["procesado_en"]:
+            trazas_procesadas += 1
+        else:
+            trazas_pendientes += 1
+    conexion.commit()
+
     huerfanos = 0
     corte = time.time() - 3600
     if os.path.isdir(config.ruta_cuarentena):
@@ -134,24 +148,49 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
                     pass
                 inconsistencias += 1
 
+    filas_traza = conexion.execute("SELECT id, ruta FROM trazas").fetchall()
+    trazas_conocidas = set()
+    for fila in filas_traza:
+        if fila["ruta"]:
+            trazas_conocidas.add(os.path.abspath(fila["ruta"]))
+        if not fila["ruta"] or not os.path.isfile(fila["ruta"]):
+            conexion.execute("DELETE FROM trazas WHERE id = ?", (fila["id"],))
+            inconsistencias += 1
+    conexion.commit()
+
+    if os.path.isdir(config.ruta_trazas):
+        for nombre in os.listdir(config.ruta_trazas):
+            ruta = os.path.abspath(os.path.join(config.ruta_trazas, nombre))
+            if os.path.isfile(ruta) and ruta not in trazas_conocidas:
+                try:
+                    os.remove(ruta)
+                except OSError:
+                    pass
+                inconsistencias += 1
+
     resumen = {
         "fotos_procesadas_borradas": fotos_procesadas,
         "fotos_pendientes_borradas": fotos_pendientes,
         "audios_procesados_borrados": audios_procesados,
         "audios_pendientes_borrados": audios_pendientes,
+        "trazas_procesadas_borradas": trazas_procesadas,
+        "trazas_pendientes_borradas": trazas_pendientes,
         "solicitudes_borradas": solicitudes,
         "huerfanos_borrados": huerfanos,
         "inconsistencias": inconsistencias,
         # Previous tests looked for these age-deletion counts.
         "fotos_borradas_por_antiguedad": fotos_pendientes + fotos_procesadas,
         "audios_borrados_por_antiguedad": audios_pendientes + audios_procesados,
+        "trazas_borradas_por_antiguedad": trazas_pendientes + trazas_procesadas,
     }
     log.info(
-        "retention processed_photos=%s pending_photos=%s processed_audios=%s pending_audios=%s requests=%s orphans=%s inconsistencies=%s",
+        "retention processed_photos=%s pending_photos=%s processed_audios=%s pending_audios=%s processed_traces=%s pending_traces=%s requests=%s orphans=%s inconsistencies=%s",
         fotos_procesadas,
         fotos_pendientes,
         audios_procesados,
         audios_pendientes,
+        trazas_procesadas,
+        trazas_pendientes,
         solicitudes,
         huerfanos,
         inconsistencias,

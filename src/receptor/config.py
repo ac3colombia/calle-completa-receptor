@@ -79,6 +79,9 @@ class Config:
     max_audio_segundos: int
     max_audios_dia: int
     audio_modo: str
+    max_traza_kb: int
+    max_traza_puntos: int
+    max_trazas_dia: int
     max_gb: float
     usuarios_permitidos: frozenset[int]
     modo_abierto: bool
@@ -118,6 +121,10 @@ class Config:
     @property
     def ruta_audios(self) -> str:
         return os.path.join(self.ruta_datos, "audios")
+
+    @property
+    def ruta_trazas(self) -> str:
+        return os.path.join(self.ruta_datos, "trazas")
 
     @property
     def user_agent(self) -> str:
@@ -163,6 +170,9 @@ def cargar_config() -> Config:
         max_audio_segundos=_entero("MAX_AUDIO_SEGUNDOS", 60),
         max_audios_dia=_entero("MAX_AUDIOS_DIA", 1000),
         audio_modo=audio_modo,
+        max_traza_kb=_entero("MAX_TRAZA_KB", 2048),
+        max_traza_puntos=_entero("MAX_TRAZA_PUNTOS", 50000),
+        max_trazas_dia=_entero("MAX_TRAZAS_DIA", 20),
         max_gb=max_gb,
         usuarios_permitidos=usuarios_permitidos,
         modo_abierto=modo_abierto,

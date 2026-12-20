@@ -84,7 +84,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 
 ## API
 
-`GET /` es una página pública en español que explica el servicio, sin autenticación ni datos personales. `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales.
+`GET /` es una página pública en español que explica el servicio, sin autenticación ni datos personales. Si el navegador pide HTML, los errores de las páginas públicas y de coordinación usan la misma marca. Las rutas `/v1` y `/salud` siguen respondiendo en JSON. `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales. Las páginas públicas y de coordinación usan la tipografía Poppins y los colores de la guía de marca de AC3, servidos desde este mismo origen.
 
 Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
 
@@ -108,11 +108,13 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 ## Coordinación
 
+`/coordinacion/ayuda` explica en español la pantalla de coordinación: el id OSM de la sesión, los filtros de fecha, latitud, longitud y estado, las fotos, los audios, las trazas, el estado procesado, la revisión del difuminado, el ZIP para JOSM y el reporte. No pide sesión. Las páginas de coordinación muestran un enlace visible a esa ayuda.
+
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
 Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado. Una traza también queda `pendiente` al guardarse. La lista de coordinación muestra que la traza existe y permite descargar el GPX.
 
-`/coordinacion/reporte` usa la misma sesión que `/coordinacion` y solo la ve un coordinador ya ingresado. El recorte del mapatón es el rango de fechas que se elige en la página. El mapa de fondo usa teselas de OpenStreetMap, con atribución visible y sin clave de API. Encima van las trazas, las fotos difuminadas y los audios. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado. El área mapeada es aproximada: el rectángulo que cubre las trazas, las fotos y los audios de ese recorte. La traza pertenece al usuario OSM que la subió.
+`/coordinacion/reporte` usa la misma sesión que `/coordinacion` y solo la ve un coordinador ya ingresado. El período del mapatón es el rango de fechas que se elige en la página. El mapa de fondo usa teselas de OpenStreetMap, con atribución visible y sin clave de API. Encima van las trazas, las fotos difuminadas y los audios. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado. El área mapeada es aproximada: el rectángulo que cubre las trazas, las fotos y los audios de ese período. La traza pertenece al usuario OSM que la subió.
 
 Un changeset cuenta como Calle Completa si `created_by` empieza por `CalleCompleta` o si `hashtags` contiene `CalleCompleta`. El servidor descarga esos changesets públicos con GET. No crea changesets, no los cierra y no escribe en OpenStreetMap. El resumen se guarda 15 minutos para no repetir la consulta en cada visita. Si OSM no responde, la página muestra el último resumen guardado y dice que la descarga no se pudo actualizar.
 

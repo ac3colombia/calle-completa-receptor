@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis estadísticas</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/">Inicio</a>
+      {% if tipo_sesion == "coordinacion" %}
+      <a href="/coordinacion">Coordinación</a>
+      <a href="/coordinacion/reporte">Reporte del mapatón</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="pagina">
+    <h1>Mis estadísticas</h1>
+    <p>Id OSM: {{ osm_id }}</p>
+    <p>Estos números salen de sus changesets públicos de OpenStreetMap marcados como Calle Completa. Son los mismos conteos que usa el reporte del mapatón cuando el período coincide.</p>
+    <form class="filtros" method="get" action="/estadisticas">
+      <label>Desde <input type="date" name="desde" value="{{ desde }}"></label>
+      <label>Hasta <input type="date" name="hasta" value="{{ hasta }}"></label>
+      <label>Últimos días <input name="dias" inputmode="numeric" value="{{ dias }}"></label>
+      <div class="acciones">
+        <button type="submit">Ver período</button>
+      </div>
+    </form>
+    <p class="nota">Deje los campos vacíos para ver todo el historial. Use «Últimos días» o las fechas, no ambos.</p>
+    {% if aviso_rango %}
+    <p class="aviso">{{ aviso_rango }}</p>
+    {% endif %}
+    {% if stats %}
+    {% if stats.aviso %}
+    <p class="aviso">{{ stats.aviso }}</p>
+    {% endif %}
+    {% if stats.lastUpdate %}
+    <p>Resumen actualizado: {{ stats.lastUpdate }}{% if stats.desde_cache %} (copia guardada){% endif %}</p>
+    {% endif %}
+    <h2>Totales</h2>
+    <ul>
+      <li>Changesets: {{ stats.changesets }}</li>
+      <li>Cambios: {{ stats.changes }}</li>
+      <li>Creados: {{ stats.created_count }}</li>
+      <li>Modificados: {{ stats.modified_count }}</li>
+      <li>Borrados: {{ stats.deleted_count }}</li>
+      <li>Días activos: {{ stats.days_active }}</li>
+    </ul>
+    <h2>Rango</h2>
+    {% if stats.rango.primera %}
+    <p>Primera edición contada: {{ stats.rango.primera }}</p>
+    <p>Última edición contada: {{ stats.rango.ultima }}</p>
+    {% else %}
+    <p>No hay changesets de Calle Completa en este rango.</p>
+    {% endif %}
+    {% if stats.rango.desde or stats.rango.hasta %}
+    <p>Filtro pedido: {{ stats.rango.desde or "inicio" }} – {{ stats.rango.hasta or "hoy" }}</p>
+    {% endif %}
+    <h2>Por tipo de pregunta</h2>
+    <p>Cada tipo suma los cambios de esos changesets, como el perfil de una aplicación de preguntas.</p>
+    {% if stats.quest_types %}
+    <ul>
+      {% for tipo, cantidad in stats.quest_types.items() %}
+      <li>{{ tipo }}: {{ cantidad }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No hay tipos de pregunta en este rango.</p>
+    {% endif %}
+    <h2>Últimos 7 días</h2>
+    <ul>
+      <li>Changesets: {{ stats.current_week_changesets }}</li>
+      <li>Cambios: {{ stats.current_week_changes }}</li>
+    </ul>
+    {% if stats.current_week_quest_types %}
+    <h3>Por tipo de pregunta en los últimos 7 días</h3>
+    <ul>
+      {% for tipo, cantidad in stats.current_week_quest_types.items() %}
+      <li>{{ tipo }}: {{ cantidad }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <h2>Fechas activas recientes</h2>
+    {% if stats.active_dates %}
+    <p>{{ stats.active_dates | join(", ") }}</p>
+    {% else %}
+    <p>No hay fechas activas en los últimos {{ stats.activeDatesRange }} días.</p>
+    {% endif %}
+    {% if stats.truncado %}
+    <p class="aviso">La consulta de changesets se cortó al llegar al tope de páginas. El resumen puede estar incompleto.</p>
+    {% endif %}
+    {% endif %}
+    {% if tipo_sesion == "estadisticas" %}
+    <form method="post" action="/estadisticas/salir">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="secundario" type="submit">Salir</button>
+    </form>
+    {% else %}
+    <p><a href="/coordinacion">Volver a coordinación</a></p>
+    {% endif %}
+  </main>
+</body>
+</html>

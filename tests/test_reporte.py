@@ -122,7 +122,8 @@ def test_reporte_muestra_mapa_conteos_area_y_changesets(cliente):
     assert str(traza_id) in texto
     assert str(audio_id) in texto
     assert "Changesets: 1" in texto
-    assert "surface" in texto
+    assert "Cambios: 4" in texto
+    assert "surface: 4" in texto
     assert "usuario-uno" not in texto
     politica = pagina.headers.get("content-security-policy", "")
     assert "https://tile.openstreetmap.org" in politica

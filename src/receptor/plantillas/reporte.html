@@ -15,6 +15,7 @@
     </a>
     <nav aria-label="Principal">
       <a href="/coordinacion">Coordinación</a>
+      <a href="/estadisticas">Mis estadísticas</a>
       <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
     </nav>
   </header>
@@ -58,7 +59,7 @@
     <div id="mapa" role="img" aria-label="Mapa del mapatón"></div>
     <p class="atribucion">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
     <h2>Changesets de Calle Completa</h2>
-    <p>Un changeset cuenta si <code>created_by</code> empieza por CalleCompleta o si <code>hashtags</code> contiene CalleCompleta. La descarga es de solo lectura. El servidor no escribe en OpenStreetMap.</p>
+    <p>Un changeset cuenta si <code>created_by</code> empieza por CalleCompleta, si <code>hashtags</code> contiene CalleCompleta o si trae <code>CalleCompleta:quest_type</code>. La descarga es de solo lectura. El servidor no escribe en OpenStreetMap. Esos mismos conteos alimentan las estadísticas personales.</p>
     {% if changesets.aviso %}
     <p class="aviso">{{ changesets.aviso }}</p>
     {% endif %}
@@ -74,6 +75,7 @@
     </ul>
     {% if changesets.resumen.por_tipo_pregunta %}
     <h3>Por tipo de pregunta</h3>
+    <p>Cada tipo suma los cambios de esos changesets, igual que las estadísticas personales.</p>
     <ul>
       {% for tipo, cantidad in changesets.resumen.por_tipo_pregunta.items() %}
       <li>{{ tipo }}: {{ cantidad }}</li>

@@ -1,0 +1,11 @@
+Country polygons in src/receptor/limites_paises.json are derived from
+streetcomplete/sc-statistics-service data/boundaries.json.
+
+That file was generated from JOSM boundaries
+(https://josm.openstreetmap.de/export/HEAD/josm/trunk/data/boundaries.osm)
+via https://github.com/westnordost/countryboundaries.
+
+sc-statistics-service is GPL-3.0. This receptor is GPL-3.0.
+The stored file keeps country polygons only, rounded to 4 decimal degrees.
+Subdivisions such as US-TX are omitted because the statistics JSON groups by
+the country prefix.

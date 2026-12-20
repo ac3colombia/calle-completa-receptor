@@ -79,13 +79,37 @@ def exigir_csrf(sesion: dict, csrf: str | None) -> None:
         raise HTTPException(status_code=403, detail="Falta el token anti-CSRF.")
 
 
+def _oauth_creado(valor) -> float:
+    if isinstance(valor, dict):
+        try:
+            return float(valor.get("creado") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _oauth_destino(valor) -> str:
+    if isinstance(valor, dict):
+        destino = str(valor.get("destino") or "coordinacion")
+        if destino in {"coordinacion", "estadisticas"}:
+            return destino
+    return "coordinacion"
+
+
 def _purgar_oauth(estados: dict) -> None:
     ahora = time.time()
-    vencidos = [clave for clave, creado in estados.items() if ahora - creado > OAUTH_ESTADO_SEGUNDOS]
+    vencidos = [
+        clave
+        for clave, valor in estados.items()
+        if ahora - _oauth_creado(valor) > OAUTH_ESTADO_SEGUNDOS
+    ]
     for clave in vencidos:
         estados.pop(clave, None)
     while len(estados) >= OAUTH_ESTADO_TOPE:
-        mas_viejo = min(estados, key=estados.get)
+        mas_viejo = min(estados, key=lambda clave: _oauth_creado(estados[clave]))
         estados.pop(mas_viejo, None)
 
 
@@ -342,15 +366,17 @@ def pagina_coordinacion(request: Request):
     )
 
 
-@router.get("/coordinacion/entrar")
-def entrar(request: Request) -> RedirectResponse:
+def iniciar_oauth(request: Request, destino: str) -> RedirectResponse:
+    """Start OSM OAuth. The registered redirect URI stays /coordinacion/retorno."""
     comprobar_limite_ip(request)
     config = request.app.state.config
     if not config.osm_oauth_client_id or not config.osm_oauth_redirect_uri:
-        raise HTTPException(status_code=503, detail="La coordinación no está configurada.")
+        raise HTTPException(status_code=503, detail="El ingreso con OpenStreetMap no está configurado.")
+    if destino not in {"coordinacion", "estadisticas"}:
+        destino = "coordinacion"
     estado = secrets.token_urlsafe(24)
     _purgar_oauth(request.app.state.oauth_estados)
-    request.app.state.oauth_estados[estado] = time.time()
+    request.app.state.oauth_estados[estado] = {"creado": time.time(), "destino": destino}
     consulta = urlencode(
         {
             "response_type": "code",
@@ -363,13 +389,20 @@ def entrar(request: Request) -> RedirectResponse:
     return RedirectResponse(f"{config.osm_oauth_base}/oauth2/authorize?{consulta}", status_code=302)
 
 
+@router.get("/coordinacion/entrar")
+def entrar(request: Request) -> RedirectResponse:
+    return iniciar_oauth(request, "coordinacion")
+
+
 @router.get("/coordinacion/retorno")
 def retorno(request: Request, code: str = "", state: str = "") -> RedirectResponse:
     comprobar_limite_ip(request)
     config = request.app.state.config
     conexion = request.app.state.db
     estados = request.app.state.oauth_estados
-    creado = estados.get(state) if state else None
+    guardado = estados.get(state) if state else None
+    creado = _oauth_creado(guardado) if guardado is not None else None
+    destino = _oauth_destino(guardado)
     if creado is None or time.time() - creado > OAUTH_ESTADO_SEGUNDOS:
         if state:
             estados.pop(state, None)
@@ -405,6 +438,12 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
     except HTTPException:
         registrar(conexion, None, "login_rechazado", detalle="identidad")
         raise
+    if destino == "estadisticas":
+        # Any OSM account may see its own mapping statistics. No coordinator list.
+        from receptor.estadisticas import abrir_sesion_estadisticas
+
+        registrar(conexion, identidad.osm_id, "login_estadisticas")
+        return abrir_sesion_estadisticas(request, identidad.osm_id)
     if not autorizado_para_coordinar(config, identidad.osm_id):
         registrar(conexion, identidad.osm_id, "login_rechazado", detalle="lista")
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")

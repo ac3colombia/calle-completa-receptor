@@ -20,6 +20,7 @@ TEMAS_AYUDA = (
     "ZIP para JOSM",
     "Mapillary",
     "Reporte del mapatón",
+    "Estadísticas personales",
 )
 
 

@@ -26,14 +26,14 @@
       <label>Desde <input type="date" name="fecha_desde" value="{{ fecha_desde }}" required></label>
       <label>Hasta <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" required></label>
       <div class="acciones">
-        <button type="submit">Ver recorte</button>
+        <button type="submit">Ver período</button>
       </div>
     </form>
     {% if aviso_rango %}
     <p class="aviso">{{ aviso_rango }}</p>
     {% endif %}
     {% if changesets %}
-    <h2>Conteos del recorte</h2>
+    <h2>Conteos del período</h2>
     <ul>
       <li>Fotos: {{ conteos.fotos }}</li>
       <li>Audios: {{ conteos.audios }}</li>
@@ -42,11 +42,11 @@
     </ul>
     <h2>Área mapeada aproximada</h2>
     {% if area_km2 is not none %}
-    <p>El área es aproximada: es el rectángulo que cubre las trazas, las fotos y los audios de este recorte, no una medición del terreno recorrido.</p>
+    <p>El área es aproximada: es el rectángulo que cubre las trazas, las fotos y los audios de este período, no una medición del terreno recorrido.</p>
     <p>Rectángulo: {{ bbox.lat_min }}, {{ bbox.lon_min }} – {{ bbox.lat_max }}, {{ bbox.lon_max }}</p>
     <p>Área aproximada: {{ area_km2 }} km²</p>
     {% else %}
-    <p>No hay trazas, fotos ni audios en este recorte, así que no hay área aproximada.</p>
+    <p>No hay trazas, fotos ni audios en este período, así que no hay área aproximada.</p>
     {% endif %}
     <h2>Mapa</h2>
     <p>El mapa de fondo usa teselas de OpenStreetMap. Las líneas de las trazas se simplifican para dibujarlas; el GPX completo se descarga desde coordinación.</p>

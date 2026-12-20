@@ -74,7 +74,7 @@ def _rango(fecha_desde: str, fecha_hasta: str) -> str | None:
     if fin < inicio:
         return "La fecha hasta no puede ser anterior a la fecha desde."
     if (fin - inicio) > timedelta(days=TOPE_DIAS - 1):
-        return f"El recorte del mapatón admite como máximo {TOPE_DIAS} días."
+        return f"El período del mapatón admite como máximo {TOPE_DIAS} días."
     return None
 
 

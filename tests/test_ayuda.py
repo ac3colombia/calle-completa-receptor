@@ -38,6 +38,10 @@ def test_ayuda_publica_explica_la_coordinacion(cliente):
         assert tema in texto
     assert "son filtros" in texto
     assert "no guardan una ubicación nueva" in texto
+    assert "un período de fechas" in texto
+    assert "de ese período" in texto
+    assert "recorte de fechas" not in texto
+    assert "ese recorte" not in texto
     assert "/coordinacion/reporte" in texto
     assert "usuario-uno" not in texto
     assert "set-cookie" not in {clave.lower() for clave in respuesta.headers}

@@ -120,7 +120,7 @@
         });
         linea.setAttribute("points", puntos.join(" "));
         linea.setAttribute("fill", "none");
-        linea.setAttribute("stroke", "#0b4f8a");
+        linea.setAttribute("stroke", "#001487");
         linea.setAttribute("stroke-width", "3");
         svg.appendChild(linea);
       });

@@ -93,10 +93,13 @@ def test_reporte_muestra_mapa_conteos_area_y_changesets(cliente):
     assert login.status_code == 302
     lista = cliente.get("/coordinacion")
     assert "/coordinacion/reporte" in lista.text
+    assert "/coordinacion/ayuda" in lista.text
 
     vacio = cliente.get("/coordinacion/reporte")
     assert vacio.status_code == 200
     assert "Reporte del mapatón" in vacio.text
+    assert 'href="/marca.css"' in vacio.text
+    assert 'href="/coordinacion/ayuda"' in vacio.text
     assert cliente.entorno["estado"].llamadas_changesets == 0
 
     pagina = cliente.get("/coordinacion/reporte?fecha_desde=2026-12-18&fecha_hasta=2026-12-18")

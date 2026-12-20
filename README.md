@@ -84,7 +84,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 
 ## API
 
-`GET /` es una página pública en español que explica el servicio, sin autenticación ni datos personales. `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales.
+`GET /` es una página pública en español que explica el servicio, sin autenticación ni datos personales. `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales. Las páginas públicas y de coordinación usan la tipografía Poppins y los colores de la guía de marca de AC3, servidos desde este mismo origen.
 
 Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
 
@@ -107,6 +107,8 @@ Campos de la subida de traza: `archivo` y `autoriza_guardar`. `fecha` es opciona
 Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio, traza inexistente o ajena, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
 
 ## Coordinación
+
+`/coordinacion/ayuda` explica en español la pantalla de coordinación: el id OSM de la sesión, los filtros de fecha, latitud, longitud y estado, las fotos, los audios, las trazas, el estado procesado, la revisión del difuminado, el ZIP para JOSM y el reporte. No pide sesión. Las páginas de coordinación muestran un enlace visible a esa ayuda.
 
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 

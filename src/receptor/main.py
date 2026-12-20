@@ -15,6 +15,7 @@ from receptor.db import espacio_usado_bytes, inicializar
 from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
 from receptor.limites import LimiteIP
+from receptor.marca import router as marca_router
 from receptor.portada import router as portada_router
 from receptor.reporte import CSP_REPORTE
 from receptor.reporte import router as reporte_router
@@ -49,6 +50,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         }
 
     app.include_router(portada_router)
+    app.include_router(marca_router)
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
     app.include_router(audios_router)
@@ -64,7 +66,13 @@ def crear_app(config: Config | None = None) -> FastAPI:
             respuesta.headers["Content-Security-Policy"] = CSP_REPORTE
         elif ruta.startswith("/coordinacion"):
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
-        if ruta == "/" or ruta == "/portada.css":
+        if (
+            ruta == "/"
+            or ruta == "/portada.css"
+            or ruta == "/marca.css"
+            or ruta.startswith("/fuentes/")
+            or ruta.startswith("/marca/")
+        ):
             # Keep the coordination CSP, and add the extra public-page headers.
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
             respuesta.headers["X-Content-Type-Options"] = "nosniff"

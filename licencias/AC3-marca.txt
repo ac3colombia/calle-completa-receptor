@@ -1,0 +1,8 @@
+Official AC3 logos and favicon used on the public and coordinator pages
+come from https://github.com/ac3colombia/marca. The identity belongs to
+the Asociación de Cartografía Colaborativa de Colombia (AC3). These files
+are used here to identify this AC3 service. They are not covered by the
+GPL-3.0 license of the receptor source code.
+
+Poppins is licensed under the SIL Open Font License 1.1. See
+licencias/Poppins-OFL.txt.

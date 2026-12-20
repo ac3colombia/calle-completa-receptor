@@ -25,7 +25,7 @@ Cuando se acepta una foto, el servicio guarda solo el JPEG ya difuminado y, en l
 - fecha de guardado
 - estado pendiente o procesado: `procesado_en`, `procesado_por` y `motivo_procesado`
 - si el coordinador respondió que el difuminado quedó bien (`difuminado_ok`)
-- `publicada_en`, un texto corto que solo se registra. Este servidor no publica las fotos y no las envía a ningún repositorio externo.
+- `publicada_en`, la fecha UTC en que la foto se subió a Mapillary. Queda vacía mientras la foto no se haya subido.
 
 Cuando se acepta una nota de voz, el servicio guarda en la base el id, el id y el nombre de usuario OSM, latitud, longitud, fecha, tipo e id de objeto OSM si vinieron, formato, duración, fecha de guardado y el mismo estado pendiente o procesado. Según `AUDIO_MODO`:
 
@@ -47,7 +47,7 @@ La traza pide la misma aceptación vigente y no revocada que las fotos, y `autor
 
 Procesado significa que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita. Los motivos son `uso_terminado`, `solicitud_titular` y `difuminado_deficiente`.
 
-La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular` y `reporte_mapaton`.
+La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular`, `reporte_mapaton` y `subir_mapillary`.
 
 Para el reporte del mapatón el servicio guarda un resumen de changesets públicos de OpenStreetMap: identificadores, conteos y, cuando la descarga del contenido funciona, el desglose por tipo de elemento. Ese resumen no incluye el token de nadie. La descarga es de solo lectura.
 
@@ -64,6 +64,7 @@ La app Calle Completa envía al servidor el token de OpenStreetMap de la persona
 - Si `AUDIO_MODO` es `solo_texto` y la transcripción falla, no queda el audio, ni el texto, ni la fila.
 - El original de la traza GPX no se conserva. Solo existe en cuarentena mientras dura la subida. El archivo guardado no lleva autor, nombre ni descripción del GPX original.
 - El servicio no crea notas, changesets ni etiquetas en OpenStreetMap.
+- El token de Mapillary no se escribe en el repositorio, ni en la base, ni en los logs.
 
 La caché de identidad vive solo en memoria, 10 minutos, con el hash del token. Al reiniciar el proceso, la caché se vacía.
 
@@ -71,7 +72,7 @@ La caché de identidad vive solo en memoria, 10 minutos, con el hash del token. 
 
 Las fotos difuminadas y las notas de voz sirven para revisar el trabajo de campo de Calle Completa. La traza GPX sirve para saber por dónde se recorrió el mapatón. Si un coordinador lo pide, el ZIP de JOSM lleva las fotos y, en `audios.txt`, el texto de cada nota. No lleva los archivos de audio ni las trazas. Un coordinador puede ver que una traza existe y descargar el GPX. El reporte `/coordinacion/reporte` muestra el mapa, las trazas, las fotos, los audios, los conteos y el resumen de changesets. El área mapeada que muestra es aproximada. La aceptación deja constancia de que la persona autorizó el guardado de fotos. El audio pide además `autoriza_audio`. La traza pide `autoriza_guardar`.
 
-AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Este servidor no hace ese envío.
+AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Si `MAPILLARY_USUARIO` y `MAPILLARY_TOKEN` están configurados en el servidor, este servidor sube en lote a la cuenta de Mapillary `ac3colombia` las fotos ya revisadas por un coordinador. La revisión exige difuminado aceptado y la marca «Terminé de usar». El JPEG que permanece en este servidor sigue sin GPS en el EXIF. La copia que sale hacia Mapillary lleva la posición y la hora de captura. El token de Mapillary vive solo en el entorno del servidor. Mientras esas variables estén vacías, no se envía ninguna foto. Este servidor no envía fotos a Panoramax ni a Wikimedia Commons. El contacto de esa cuenta es `contacto@ac3.org.co`.
 
 ## Cuánto tiempo
 
@@ -103,7 +104,7 @@ La lista inicial de coordinadores no se publica en este aviso. Abrir la coordina
 
 La persona autenticada puede usar `DELETE /v1/mis-datos`. Después no puede subir fotos, audios ni trazas hasta registrar otra vez una aceptación vigente y no revocada.
 
-Quien quiera que se borren sus fotos puede escribir a contacto@ac3.org.co. Se llevará a cabo el proceso correspondiente. Ese correo cubre las solicitudes de borrado de fotos guardadas en este servidor. Pedir el borrado por correo es adicional a `DELETE /v1/mis-datos`.
+Quien quiera que se borren sus fotos puede escribir a contacto@ac3.org.co. Se llevará a cabo el proceso correspondiente. Ese correo cubre las solicitudes de borrado de fotos guardadas en este servidor. Pedir el borrado por correo es adicional a `DELETE /v1/mis-datos`. El borrado en este servidor no retira de Mapillary una copia que ya se haya subido.
 
 Un coordinador puede marcar como procesado todo lo de un usuario con motivo `solicitud_titular`, para atender una solicitud. En Colombia, la Ley 1581 de 2012 reconoce derechos de consulta y reclamo sobre datos personales.
 

@@ -35,7 +35,9 @@
     <p>Motivo: {{ foto.motivo_procesado }}</p>
     {% endif %}
     {% if foto.publicada_en %}
-    <p>Publicada en: {{ foto.publicada_en }}</p>
+    <p>Publicada en Mapillary: {{ foto.publicada_en }}</p>
+    {% elif foto.revisada_mapillary %}
+    <p>Revisada. Pendiente de subir a Mapillary.</p>
     {% endif %}
     {% if foto.tiene_imagen %}
     <p><img class="foto" src="/coordinacion/fotos/{{ foto.id }}/imagen" alt="Foto difuminada"></p>

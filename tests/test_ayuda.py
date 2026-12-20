@@ -18,6 +18,7 @@ TEMAS_AYUDA = (
     "Estado procesado",
     "Revisión del difuminado",
     "ZIP para JOSM",
+    "Mapillary",
     "Reporte del mapatón",
 )
 

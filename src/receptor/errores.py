@@ -19,7 +19,7 @@ plantillas.env.autoescape = True
 
 _TITULOS = {
     400: "No se pudo completar la solicitud",
-    401: "Hay que entrar como coordinador",
+    401: "Hay que entrar",
     403: "No hay permiso",
     404: "No se encontró esa página",
     405: "Esa acción no está permitida",
@@ -52,6 +52,9 @@ def pagina_error(request: Request, estado: int, detalle) -> Response:
     if request.url.path.startswith("/coordinacion"):
         volver_href = "/coordinacion"
         volver_texto = "Volver a coordinación"
+    elif request.url.path.startswith("/estadisticas"):
+        volver_href = "/estadisticas"
+        volver_texto = "Volver a mis estadísticas"
     else:
         volver_href = "/"
         volver_texto = "Volver al inicio"

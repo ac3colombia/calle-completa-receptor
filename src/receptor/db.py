@@ -105,6 +105,13 @@ CREATE TABLE IF NOT EXISTS resumen_changesets (
     error TEXT,
     PRIMARY KEY (fecha_desde, fecha_hasta)
 );
+
+CREATE TABLE IF NOT EXISTS estadisticas_usuario (
+    osm_id INTEGER PRIMARY KEY,
+    actualizado_en TEXT NOT NULL,
+    resumen_json TEXT NOT NULL,
+    error TEXT
+);
 """
 
 

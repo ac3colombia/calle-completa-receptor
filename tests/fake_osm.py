@@ -18,6 +18,8 @@ USUARIOS = {
 CODIGOS = {
     "codigo-coord": "token-coordinador",
     "codigo-ajeno": "token-no-coord",
+    "codigo-usuario": "token-secreto-ejemplo",
+    "codigo-usuario-dos": "token-usuario-dos",
 }
 
 
@@ -87,6 +89,7 @@ class EstadoFake:
         self.llamadas_changesets = 0
         self.llamadas_descarga_changeset = 0
         self.metodos_changeset: list[str] = []
+        self.consultas_changesets: list[dict] = []
         self.fallar_changesets = False
 
 
@@ -100,6 +103,31 @@ def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
             return self.rfile.read(largo) if largo else b""
 
         def do_GET(self) -> None:  # noqa: N802
+            ruta_oauth = urlparse(self.path)
+            if ruta_oauth.path == "/oauth2/authorize":
+                # Local demo only. Tests never open this page.
+                qs = parse_qs(ruta_oauth.query)
+                redirect_uri = (qs.get("redirect_uri") or [""])[0]
+                state = (qs.get("state") or [""])[0]
+                if not redirect_uri or not state:
+                    self.send_response(400)
+                    self.end_headers()
+                    return
+                usuario = f"{redirect_uri}?code=codigo-usuario&state={state}"
+                coord = f"{redirect_uri}?code=codigo-coord&state={state}"
+                html = (
+                    "<!doctype html><html lang='es'><body>"
+                    "<p>API falsa de OpenStreetMap para pruebas locales.</p>"
+                    f"<p><a href='{usuario}'>Entrar como mapeador</a></p>"
+                    f"<p><a href='{coord}'>Entrar como coordinador</a></p>"
+                    "</body></html>"
+                ).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.end_headers()
+                self.wfile.write(html)
+                return
             if self.path.startswith("/api/0.6/user/details.json"):
                 estado.llamadas_identidad += 1
                 estado.user_agents.append(self.headers.get("User-Agent", ""))
@@ -132,10 +160,28 @@ def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
                     self.end_headers()
                     return
                 qs = parse_qs(ruta.query)
+                estado.consultas_changesets.append({clave: valores[0] for clave, valores in qs.items()})
+                usuario = (qs.get("user") or [""])[0]
+                if usuario:
+                    try:
+                        uid = int(usuario)
+                    except ValueError:
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    conocidos = {datos["id"] for datos in USUARIOS.values()}
+                    if uid not in conocidos:
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                else:
+                    uid = None
                 desde = (qs.get("from") or [""])[0][:10]
                 hasta = (qs.get("to") or [""])[0][:10]
                 items = []
                 for item in estado.changesets:
+                    if uid is not None and int(item.get("uid") or 0) != uid:
+                        continue
                     creado = str(item.get("created_at") or "")[:10]
                     if desde and creado and creado < desde:
                         continue

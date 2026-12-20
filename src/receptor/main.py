@@ -20,6 +20,8 @@ from receptor.identidad import CacheIdentidad
 from receptor.limites import LimiteIP
 from receptor.marca import router as marca_router
 from receptor.portada import router as portada_router
+from receptor.estadisticas import CSP_ESTADISTICAS
+from receptor.estadisticas import router as estadisticas_router
 from receptor.reporte import CSP_REPORTE
 from receptor.reporte import router as reporte_router
 from receptor.trazas import router as trazas_router
@@ -42,6 +44,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.cache_identidad = CacheIdentidad()
     app.state.limite_ip = LimiteIP()
     app.state.sesiones_coord = {}
+    app.state.sesiones_estadisticas = {}
     app.state.oauth_estados = {}
     app.state.db_lock = asyncio.Lock()
     # Tests inject a fake uploader. Production builds the HTTP client on demand.
@@ -61,6 +64,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(audios_router)
     app.include_router(trazas_router)
     app.include_router(reporte_router)
+    app.include_router(estadisticas_router)
     app.include_router(coordinacion_router)
     app.add_exception_handler(StarletteHTTPException, manejar_http)
     app.add_exception_handler(RequestValidationError, manejar_validacion)
@@ -74,6 +78,10 @@ def crear_app(config: Config | None = None) -> FastAPI:
             respuesta.headers["Content-Security-Policy"] = CSP_REPORTE
         elif ruta.startswith("/coordinacion"):
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
+        elif ruta.startswith("/estadisticas"):
+            respuesta.headers["Content-Security-Policy"] = CSP_ESTADISTICAS
+            respuesta.headers["X-Content-Type-Options"] = "nosniff"
+            respuesta.headers["Referrer-Policy"] = "no-referrer"
         if (
             ruta == "/"
             or ruta == "/portada.css"

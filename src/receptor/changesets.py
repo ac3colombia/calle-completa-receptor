@@ -25,12 +25,18 @@ LIMITE_PAGINA = 100
 
 
 def es_changeset_calle_completa(tags: dict) -> bool:
+    """A changeset counts when any Calle Completa mark the app already writes is present."""
     created_by = str(tags.get("created_by") or "")
     hashtags = str(tags.get("hashtags") or "")
-    return created_by.startswith("CalleCompleta") or "CalleCompleta" in hashtags
+    quest_type = str(tags.get("CalleCompleta:quest_type") or "").strip()
+    return (
+        created_by.startswith("CalleCompleta")
+        or "CalleCompleta" in hashtags
+        or bool(quest_type)
+    )
 
 
-def _tags_de(changeset: dict) -> dict:
+def tags_de(changeset: dict) -> dict:
     bruto = changeset.get("tags") or {}
     if isinstance(bruto, dict):
         return {str(clave): str(valor) for clave, valor in bruto.items()}
@@ -42,23 +48,14 @@ def _tags_de(changeset: dict) -> dict:
     return tags
 
 
-def _entero(valor, defecto: int = 0) -> int:
+def entero(valor, defecto: int = 0) -> int:
     try:
         return int(valor)
     except (TypeError, ValueError):
         return defecto
 
 
-def _float_o_nulo(valor):
-    try:
-        if valor is None or valor == "":
-            return None
-        return float(valor)
-    except (TypeError, ValueError):
-        return None
-
-
-def _get(config: Config, ruta: str, params: dict | None = None) -> httpx.Response:
+def osm_get(config: Config, ruta: str, params: dict | None = None) -> httpx.Response:
     consulta = f"?{urlencode(params)}" if params else ""
     url = f"{config.osm_api_base}{ruta}{consulta}"
     return httpx.get(
@@ -77,7 +74,7 @@ def _listar_pagina(config: Config, fecha_desde: str, fecha_hasta_exclusive: str,
         "to": hasta_creado or f"{fecha_hasta_exclusive}T00:00:00Z",
         "limit": str(LIMITE_PAGINA),
     }
-    respuesta = _get(config, "/api/0.6/changesets.json", params)
+    respuesta = osm_get(config, "/api/0.6/changesets.json", params)
     if respuesta.status_code != 200:
         raise RuntimeError(f"changeset_list_status_{respuesta.status_code}")
     cuerpo = respuesta.json()
@@ -127,7 +124,7 @@ def _contar_osc(xml_bytes: bytes) -> dict:
 
 
 def _descargar_osc(config: Config, changeset_id: int) -> dict | None:
-    respuesta = _get(config, f"/api/0.6/changeset/{changeset_id}/download")
+    respuesta = osm_get(config, f"/api/0.6/changeset/{changeset_id}/download")
     if respuesta.status_code != 200:
         log.warning("changeset_download_failed id=%s status=%s", changeset_id, respuesta.status_code)
         return None
@@ -168,7 +165,7 @@ def descargar_resumen(config: Config, fecha_desde: str, fecha_hasta: str) -> dic
         nuevos = 0
         mas_viejo = None
         for item in items:
-            changeset_id = _entero(item.get("id"), 0)
+            changeset_id = entero(item.get("id"), 0)
             if changeset_id <= 0 or changeset_id in vistos:
                 continue
             vistos.add(changeset_id)
@@ -179,7 +176,7 @@ def descargar_resumen(config: Config, fecha_desde: str, fecha_hasta: str) -> dic
             creado_dia = creado[:10] if len(creado) >= 10 else ""
             if creado_dia and (creado_dia < fecha_desde or creado_dia > fecha_hasta):
                 continue
-            tags = _tags_de(item)
+            tags = tags_de(item)
             if es_changeset_calle_completa(tags):
                 coincidencias.append({"item": item, "tags": tags})
         if len(items) < LIMITE_PAGINA or nuevos == 0 or not mas_viejo:
@@ -206,15 +203,16 @@ def descargar_resumen(config: Config, fecha_desde: str, fecha_hasta: str) -> dic
     for coincidencia in coincidencias:
         item = coincidencia["item"]
         tags = coincidencia["tags"]
-        changeset_id = _entero(item.get("id"))
+        changeset_id = entero(item.get("id"))
         resumen["changesets"] += 1
-        resumen["changes_count"] += _entero(item.get("changes_count"))
-        resumen["created_count"] += _entero(item.get("created_count"))
-        resumen["modified_count"] += _entero(item.get("modified_count"))
-        resumen["deleted_count"] += _entero(item.get("deleted_count"))
+        resumen["changes_count"] += entero(item.get("changes_count"))
+        resumen["created_count"] += entero(item.get("created_count"))
+        resumen["modified_count"] += entero(item.get("modified_count"))
+        resumen["deleted_count"] += entero(item.get("deleted_count"))
         resumen["ids"].append(changeset_id)
         pregunta = tags.get("CalleCompleta:quest_type") or "sin_tipo"
-        por_pregunta[pregunta] = por_pregunta.get(pregunta, 0) + 1
+        # Same unit as the personal stats profile: sum of changes_count.
+        por_pregunta[pregunta] = por_pregunta.get(pregunta, 0) + entero(item.get("changes_count"))
         if descargas >= TOPE_DESCARGAS:
             resumen["descargas_fallidas"] += 1
             continue

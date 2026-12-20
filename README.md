@@ -4,7 +4,7 @@ Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un mome
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
-Este repositorio recibe la traza GPX del mapatón y publica un reporte de coordinación con mapa. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
+Este repositorio recibe la traza GPX del mapatón, publica un reporte de coordinación con mapa y ofrece estadísticas personales de mapeo de Calle Completa. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
 
 ## Instalación local
 
@@ -89,7 +89,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 
 `GET /` es una página pública en español que explica el servicio, sin autenticación ni datos personales. Si el navegador pide HTML, los errores de las páginas públicas y de coordinación usan la misma marca. Las rutas `/v1` y `/salud` siguen respondiendo en JSON. `GET /salud` no pide autenticación. Devuelve estado y espacio usado. No incluye datos personales. Las páginas públicas y de coordinación usan la tipografía Poppins y los colores de la guía de marca de AC3, servidos desde este mismo origen.
 
-Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
+Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`, salvo `GET /v1/estadisticas`, que es pública y se consulta por `user_id`. La app envía el token de OpenStreetMap de la persona. Ese token puede editar. El servidor solo lo usa para consultar la identidad con `GET {OSM_API_BASE}/api/0.6/user/details.json` y el User-Agent indicado. No lo guarda y no lo registra en los logs. En memoria queda el hash del token, el id y el nombre de usuario durante 10 minutos. La wiki de OSM indica que `user/details` pide el permiso `read_prefs`.
 
 - `POST /v1/aceptaciones` con `{version_texto, version_app}` y, si corresponde, `autoriza_audio`. Guarda id OSM, nombre de usuario, fecha UTC y ambas versiones. Un usuario puede tener varias aceptaciones. Si `version_texto` no es la vigente, se rechaza. Las filas anteriores a este campo quedan con `autoriza_audio` falso: siguen valiendo para fotos y no autorizan audios.
 - `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente, incluido `autoriza_audio`.
@@ -99,6 +99,8 @@ Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el to
 - `DELETE /v1/fotos/{id}` borra la foto del dueño. Otro usuario recibe 404.
 - `DELETE /v1/audios/{id}` borra el audio o la transcripción del dueño. Otro usuario recibe 404.
 - `DELETE /v1/trazas/{id}` borra la traza del dueño. Otro usuario recibe 404.
+- `GET /v1/estadisticas?user_id=<id OSM>` es pública. Devuelve el resumen de mapeo de esa persona. No pide token. Parámetros opcionales: `desde` y `hasta` en `AAAA-MM-DD`, o `dias` (1 a 3650). No mezcle `dias` con las fechas. Sin filtro, el rango es todo el historial descargado.
+- `GET /v1/estadisticas/mia` pide `Authorization: Bearer <token OSM>` y devuelve el mismo resumen para quien llama.
 - `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios, transcripciones y trazas al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
 
 Campos de la subida de foto: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
@@ -107,11 +109,19 @@ Campos de la subida de audio: `archivo`, `lat`, `lon`, `fecha`, `autoriza_guarda
 
 Campos de la subida de traza: `archivo` y `autoriza_guardar`. `fecha` es opcional; si falta, se toma la del primer punto con hora o la fecha de guardado.
 
-Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio, traza inexistente o ajena, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
+Campos de `GET /v1/estadisticas` y `GET /v1/estadisticas/mia`: `user_id`, `changesets`, `changes` (también `changes_count`), `created_count`, `modified_count`, `deleted_count`, `quest_types` (también `questTypes`: tipo de pregunta → suma de `changes_count`), `rango` (`desde`, `hasta`, `dias`, `primera`, `ultima`), `days_active` (también `daysActive`), `active_dates` (también `activeDates`), `activeDatesRange`, `current_week_quest_types` (también `currentWeekQuestTypes`), `current_week_changesets`, `current_week_changes`, `lastUpdate`, `isAnalyzing`, `truncado`, `desde_cache` y `aviso`. Los alias en camelCase siguen el resumen de perfil de StreetComplete para que la aplicación pueda adoptarlos después. No hay ranking ni conteo por país.
+
+Un changeset entra en estas estadísticas, y en el reporte, si `created_by` empieza por `CalleCompleta`, si `hashtags` contiene `CalleCompleta`, o si trae `CalleCompleta:quest_type`. El servidor pide `GET {OSM_API_BASE}/api/0.6/changesets.json?user=<id>` y pagina de a 100, con tope de 40 páginas por usuario. Guarda el historial 15 minutos. No descarga el contenido de cada changeset para este resumen. No llama al servicio alojado de StreetComplete.
+
+La aplicación, cuando vuelva a encender las estadísticas, puede llamar `GET /v1/estadisticas?user_id=<id OSM de la sesión>` o `GET /v1/estadisticas/mia` con el token OSM. Este cambio no modifica el repositorio de la aplicación.
+
+Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio, traza inexistente o ajena, o usuario OSM público inexistente en las estadísticas, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
 
 ## Coordinación
 
 `/coordinacion/ayuda` explica en español la pantalla de coordinación: el id OSM de la sesión, los filtros de fecha, latitud, longitud y estado, las fotos, los audios, las trazas, el estado procesado, la revisión del difuminado, el ZIP para JOSM, el lote de Mapillary y el reporte. No pide sesión. Las páginas de coordinación muestran un enlace visible a esa ayuda.
+
+`/estadisticas` entra con el mismo OAuth 2 de OSM y el mismo URI de retorno `/coordinacion/retorno`. Cualquier cuenta OSM puede ver ahí su propio resumen. No hace falta estar en `COORDINADORES`. Un coordinador que ya entró a `/coordinacion` también puede abrir `/estadisticas` y ve sus propias cifras, no las de otra persona. El reporte del mapatón sigue exigiendo sesión de coordinación.
 
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
@@ -119,7 +129,7 @@ Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que 
 
 `/coordinacion/reporte` usa la misma sesión que `/coordinacion` y solo la ve un coordinador ya ingresado. El período del mapatón es el rango de fechas que se elige en la página. El mapa de fondo usa teselas de OpenStreetMap, con atribución visible y sin clave de API. Encima van las trazas, las fotos difuminadas y los audios. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado. El área mapeada es aproximada: el rectángulo que cubre las trazas, las fotos y los audios de ese período. La traza pertenece al usuario OSM que la subió.
 
-Un changeset cuenta como Calle Completa si `created_by` empieza por `CalleCompleta` o si `hashtags` contiene `CalleCompleta`. El servidor descarga esos changesets públicos con GET. No crea changesets, no los cierra y no escribe en OpenStreetMap. El resumen se guarda 15 minutos para no repetir la consulta en cada visita. Si OSM no responde, la página muestra el último resumen guardado y dice que la descarga no se pudo actualizar.
+Un changeset cuenta como Calle Completa si `created_by` empieza por `CalleCompleta`, si `hashtags` contiene `CalleCompleta`, o si trae `CalleCompleta:quest_type`. El servidor descarga esos changesets públicos con GET. El reporte del mapatón y las estadísticas personales usan esas mismas marcas. No crea changesets, no los cierra y no escribe en OpenStreetMap. El resumen se guarda 15 minutos para no repetir la consulta en cada visita. Si OSM no responde, la página muestra el último resumen guardado y dice que la descarga no se pudo actualizar.
 
 La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, ver que una traza existe y descargarla, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
 

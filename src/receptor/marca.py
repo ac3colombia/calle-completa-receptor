@@ -64,3 +64,9 @@ def fuente_marca(nombre: str, request: Request):
 def archivo_marca(nombre: str, request: Request):
     comprobar_limite_ip(request)
     return _servir(f"marca/{nombre}")
+
+
+@router.get("/favicon.ico")
+def favicon(request: Request):
+    comprobar_limite_ip(request)
+    return _servir("marca/AC3_favicon_32px.png")

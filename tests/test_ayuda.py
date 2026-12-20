@@ -92,6 +92,33 @@ def test_marca_css_y_poppins_locales(cliente):
     assert "Georgia" not in css
 
 
+def test_favicon_y_errores_html_del_navegador(cliente):
+    icono = cliente.get("/favicon.ico")
+    assert icono.status_code == 200
+    assert icono.headers["content-type"].startswith("image/png")
+    html = {"Accept": "text/html"}
+    faltante = cliente.get("/pagina-que-no-existe", headers=html)
+    assert faltante.status_code == 404
+    assert faltante.headers["content-type"].startswith("text/html")
+    assert "marca.css" in faltante.text
+    assert "AC3_logo-horizontal_color.svg" in faltante.text
+    assert "Poppins" not in faltante.text or "marca.css" in faltante.text
+    retorno = cliente.get("/coordinacion/retorno", headers=html)
+    assert retorno.status_code == 400
+    assert "El retorno de OpenStreetMap no es válido." in retorno.text
+    assert "Ayuda de coordinación" in retorno.text
+    foto = cliente.get("/coordinacion/fotos/1", headers=html)
+    assert foto.status_code == 401
+    assert "Debe entrar como coordinador." in foto.text
+    api = cliente.get("/v1/aceptaciones/mia", headers=html)
+    assert api.status_code == 401
+    assert api.headers["content-type"].startswith("application/json")
+    assert api.json()["detail"]
+    salud = cliente.get("/salud", headers=html)
+    assert salud.status_code == 200
+    assert salud.json()["estado"] == "ok"
+
+
 def test_paginas_usan_hoja_de_marca(cliente):
     for ruta in ("/", "/coordinacion", "/coordinacion/ayuda"):
         html = cliente.get(ruta).text

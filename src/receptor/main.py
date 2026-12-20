@@ -6,8 +6,11 @@ import asyncio
 import logging
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from receptor.aceptaciones import router as aceptaciones_router
+from receptor.errores import manejar_http, manejar_inesperado, manejar_validacion
 from receptor.audios import router as audios_router
 from receptor.config import Config, cargar_config
 from receptor.coordinacion import router as coordinacion_router
@@ -57,6 +60,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(trazas_router)
     app.include_router(reporte_router)
     app.include_router(coordinacion_router)
+    app.add_exception_handler(StarletteHTTPException, manejar_http)
+    app.add_exception_handler(RequestValidationError, manejar_validacion)
+    app.add_exception_handler(Exception, manejar_inesperado)
 
     @app.middleware("http")
     async def csp_coordinacion(request, call_next):
@@ -72,6 +78,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             or ruta == "/marca.css"
             or ruta.startswith("/fuentes/")
             or ruta.startswith("/marca/")
+            or ruta == "/favicon.ico"
         ):
             # Keep the coordination CSP, and add the extra public-page headers.
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"

@@ -45,6 +45,8 @@ def test_ayuda_publica_explica_la_coordinacion(cliente):
     assert "recorte de fechas" not in texto
     assert "ese recorte" not in texto
     assert "/coordinacion/reporte" in texto
+    assert "Sitio de la aplicación Calle Completa" in texto
+    assert 'href="https://callecompleta.ac3.org.co/"' in texto
     assert "usuario-uno" not in texto
     assert "set-cookie" not in {clave.lower() for clave in respuesta.headers}
     politica = respuesta.headers.get("content-security-policy", "")
@@ -104,6 +106,8 @@ def test_favicon_y_errores_html_del_navegador(cliente):
     assert faltante.headers["content-type"].startswith("text/html")
     assert "marca.css" in faltante.text
     assert "AC3_logo-horizontal_color.svg" in faltante.text
+    assert "Sitio de la aplicación Calle Completa" in faltante.text
+    assert 'href="https://callecompleta.ac3.org.co/"' in faltante.text
     assert "Poppins" not in faltante.text or "marca.css" in faltante.text
     retorno = cliente.get("/coordinacion/retorno", headers=html)
     assert retorno.status_code == 400

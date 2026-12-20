@@ -11,11 +11,13 @@ from tests.conftest import aceptar, subir
 
 ENLACES_EXTERNOS = frozenset(
     {
+        "https://callecompleta.ac3.org.co/",
         "https://www.ac3.org.co/quienes-somos/tratamiento-de-datos-personales/",
         "https://github.com/ac3colombia/calle-completa-receptor",
         "https://www.gnu.org/licenses/gpl-3.0.html",
     }
 )
+ENLACE_APP = "Sitio de la aplicación Calle Completa"
 FRASE_SIN_VOZ = "Hoy el servidor no recibe notas de voz"
 AVISO_PRUEBAS = "Servicio en pruebas. El texto legal definitivo aún no está aprobado."
 
@@ -33,6 +35,8 @@ def test_portada_sin_token(cliente):
     assert respuesta.status_code == 200
     assert respuesta.headers["content-type"].startswith("text/html")
     assert "Receptor de Calle Completa" in respuesta.text
+    assert ENLACE_APP in respuesta.text
+    assert 'href="https://callecompleta.ac3.org.co/"' in respuesta.text
     assert "contacto@ac3.org.co" in respuesta.text
     assert "180" in respuesta.text
     assert "30" in respuesta.text
@@ -105,3 +109,5 @@ def test_salud_y_coordinacion_siguen_igual(cliente):
     assert coordinacion.status_code == 200
     assert "Coordinación" in coordinacion.text
     assert "Entrar con OpenStreetMap" in coordinacion.text
+    assert ENLACE_APP in coordinacion.text
+    assert 'href="https://callecompleta.ac3.org.co/"' in coordinacion.text

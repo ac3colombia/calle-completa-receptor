@@ -67,7 +67,7 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("COORDINACION_ABIERTA", "false")
     monkeypatch.setenv("SESION_COORD_SECRETO", "secreto-sesion-prueba")
     monkeypatch.setenv("COOKIE_COORD_SEGURA", "false")
-    monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir")
+    monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "privacidad-2026-12")
     monkeypatch.setenv("USUARIOS_PERMITIDOS", "")
     monkeypatch.setenv("MODO_ABIERTO", "true")
     monkeypatch.setenv("RESPALDO_CLAVE", "AGE-SECRET-KEY-PRUEBA-NO-REAL")
@@ -103,7 +103,7 @@ def entorno(tmp_path, monkeypatch):
         ruta_datos=str(datos),
         respaldo_destino=str(tmp_path / "respaldos"),
         respaldo_clave="AGE-SECRET-KEY-PRUEBA-NO-REAL",
-        texto_aceptacion_version="borrador-por-decidir",
+        texto_aceptacion_version="privacidad-2026-12",
         modelos_dir=str(MODELOS),
         mapillary_usuario="",
         mapillary_token="",
@@ -130,7 +130,7 @@ def aceptar(client: TestClient, token: str = "token-secreto-ejemplo", version_ap
     respuesta = client.post(
         "/v1/aceptaciones",
         headers=auth(token),
-        json={"version_texto": "borrador-por-decidir", "version_app": version_app},
+        json={"version_texto": "privacidad-2026-12", "version_app": version_app},
     )
     assert respuesta.status_code == 200, respuesta.text
 
@@ -162,7 +162,7 @@ def aceptar_audio(client: TestClient, token: str = "token-secreto-ejemplo") -> N
         "/v1/aceptaciones",
         headers=auth(token),
         json={
-            "version_texto": "borrador-por-decidir",
+            "version_texto": "privacidad-2026-12",
             "version_app": "1.0",
             "autoriza_audio": True,
         },

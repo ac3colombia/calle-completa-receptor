@@ -82,7 +82,7 @@ def test_aceptaciones_varias_versiones_y_mia(cliente):
     filas = conexion.execute("SELECT version_texto, version_app, osm_usuario FROM aceptaciones WHERE osm_id = 101").fetchall()
     assert len(filas) == 2
     mia = cliente.get("/v1/aceptaciones/mia", headers=auth()).json()["aceptacion"]
-    assert mia["version_texto"] == "borrador-por-decidir"
+    assert mia["version_texto"] == "privacidad-2026-12"
     assert mia["version_app"] == "1.0"
     assert mia["fecha_utc"].endswith("Z")
     conexion.close()

@@ -56,7 +56,7 @@ def test_aceptacion_puede_anadir_autoriza_audio(cliente):
         "/v1/aceptaciones",
         headers=auth(),
         json={
-            "version_texto": "borrador-por-decidir",
+            "version_texto": "privacidad-2026-12",
             "version_app": "1.0",
             "autoriza_audio": True,
         },

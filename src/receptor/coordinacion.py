@@ -88,11 +88,18 @@ def _purgar_oauth(estados: dict) -> None:
         estados.pop(mas_viejo, None)
 
 
+def autorizado_para_coordinar(config, osm_id: int) -> bool:
+    # An empty COORDINADORES list stays closed unless COORDINACION_ABIERTA is true.
+    if config.coordinacion_abierta:
+        return True
+    return osm_id in config.coordinadores
+
+
 def exigir_coordinador(request: Request) -> dict:
     sesion = sesion_actual(request)
     if sesion is None:
         raise HTTPException(status_code=401, detail="Debe entrar como coordinador.")
-    if sesion["osm_id"] not in request.app.state.config.coordinadores:
+    if not autorizado_para_coordinar(request.app.state.config, sesion["osm_id"]):
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     return sesion
 
@@ -220,6 +227,8 @@ def pagina_coordinacion(request: Request):
     sesion = sesion_actual(request)
     if sesion is None:
         return _pagina(request, "entrar.html", {})
+    if not autorizado_para_coordinar(request.app.state.config, sesion["osm_id"]):
+        raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
     filas_audio = _consultar_audios(request.app.state.db, filtros)
@@ -336,7 +345,7 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
     except HTTPException:
         registrar(conexion, None, "login_rechazado", detalle="identidad")
         raise
-    if identidad.osm_id not in config.coordinadores:
+    if not autorizado_para_coordinar(config, identidad.osm_id):
         registrar(conexion, identidad.osm_id, "login_rechazado", detalle="lista")
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     sesion_id = secrets.token_urlsafe(24)

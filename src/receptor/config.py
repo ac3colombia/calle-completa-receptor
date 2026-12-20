@@ -79,6 +79,9 @@ class Config:
     max_audio_segundos: int
     max_audios_dia: int
     audio_modo: str
+    max_traza_kb: int
+    max_traza_puntos: int
+    max_trazas_dia: int
     max_gb: float
     usuarios_permitidos: frozenset[int]
     modo_abierto: bool
@@ -94,6 +97,7 @@ class Config:
     osm_oauth_client_secret: str
     osm_oauth_redirect_uri: str
     coordinadores: frozenset[int]
+    coordinacion_abierta: bool
     sesion_coord_secreto: str
     cookie_coord_segura: bool
     ruta_datos: str
@@ -101,6 +105,14 @@ class Config:
     respaldo_clave: str
     texto_aceptacion_version: str
     modelos_dir: str
+    mapillary_usuario: str
+    mapillary_token: str
+    mapillary_organizacion: str
+
+    @property
+    def mapillary_activa(self) -> bool:
+        # Upload stays off until both the account name and the token are set.
+        return bool(self.mapillary_usuario and self.mapillary_token)
 
     @property
     def ruta_sqlite(self) -> str:
@@ -117,6 +129,10 @@ class Config:
     @property
     def ruta_audios(self) -> str:
         return os.path.join(self.ruta_datos, "audios")
+
+    @property
+    def ruta_trazas(self) -> str:
+        return os.path.join(self.ruta_datos, "trazas")
 
     @property
     def user_agent(self) -> str:
@@ -162,6 +178,9 @@ def cargar_config() -> Config:
         max_audio_segundos=_entero("MAX_AUDIO_SEGUNDOS", 60),
         max_audios_dia=_entero("MAX_AUDIOS_DIA", 1000),
         audio_modo=audio_modo,
+        max_traza_kb=_entero("MAX_TRAZA_KB", 2048),
+        max_traza_puntos=_entero("MAX_TRAZA_PUNTOS", 50000),
+        max_trazas_dia=_entero("MAX_TRAZAS_DIA", 20),
         max_gb=max_gb,
         usuarios_permitidos=usuarios_permitidos,
         modo_abierto=modo_abierto,
@@ -177,11 +196,15 @@ def cargar_config() -> Config:
         osm_oauth_client_secret=_texto("OSM_OAUTH_CLIENT_SECRET"),
         osm_oauth_redirect_uri=_texto("OSM_OAUTH_REDIRECT_URI"),
         coordinadores=_lista_ids("COORDINADORES"),
+        coordinacion_abierta=_verdadero("COORDINACION_ABIERTA", False),
         sesion_coord_secreto=_texto("SESION_COORD_SECRETO"),
         cookie_coord_segura=_verdadero("COOKIE_COORD_SEGURA", True),
         ruta_datos=ruta_datos,
         respaldo_destino=_texto("RESPALDO_DESTINO"),
         respaldo_clave=_texto("RESPALDO_CLAVE"),
-        texto_aceptacion_version=_texto("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir"),
+        texto_aceptacion_version=_texto("TEXTO_ACEPTACION_VERSION", "privacidad-2026-12"),
         modelos_dir=modelos_dir,
+        mapillary_usuario=_texto("MAPILLARY_USUARIO"),
+        mapillary_token=_texto("MAPILLARY_TOKEN"),
+        mapillary_organizacion=_texto("MAPILLARY_ORGANIZACION"),
     )

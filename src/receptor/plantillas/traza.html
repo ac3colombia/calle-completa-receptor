@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Traza {{ traza.id }}</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/coordinacion">Coordinación</a>
+      <a href="/coordinacion/reporte">Reporte del mapatón</a>
+      <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
+    </nav>
+  </header>
+  <main class="pagina">
+    <h1>Traza {{ traza.id }}</h1>
+    <p>Id OSM del coordinador: {{ osm_id }}</p>
+    <p>Traza {{ traza.id }} · id OSM {{ traza.osm_id }}</p>
+    <p>Fecha: {{ traza.fecha }}</p>
+    <p>Puntos: {{ traza.puntos }}</p>
+    <p>Rectángulo: {{ traza.lat_min }}, {{ traza.lon_min }} – {{ traza.lat_max }}, {{ traza.lon_max }}</p>
+    <p>Versión GPX: {{ traza.version_gpx }}</p>
+    <p>Estado: {{ traza.estado }}</p>
+    <p>Fecha de borrado: {{ traza.fecha_borrado }}</p>
+    {% if traza.motivo_procesado %}
+    <p>Motivo: {{ traza.motivo_procesado }}</p>
+    {% endif %}
+    {% if traza.tiene_archivo %}
+    <p><a class="boton" href="/coordinacion/trazas/{{ traza.id }}/archivo">Descargar GPX</a></p>
+    {% else %}
+    <p>El archivo ya no está disponible.</p>
+    {% endif %}
+    <p><a href="/coordinacion">Volver</a></p>
+  </main>
+</body>
+</html>

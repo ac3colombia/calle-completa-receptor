@@ -48,6 +48,9 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("MAX_AUDIO_SEGUNDOS", "60")
     monkeypatch.setenv("MAX_AUDIOS_DIA", "100")
     monkeypatch.setenv("AUDIO_MODO", "guardar")
+    monkeypatch.setenv("MAX_TRAZA_KB", "2048")
+    monkeypatch.setenv("MAX_TRAZA_PUNTOS", "50000")
+    monkeypatch.setenv("MAX_TRAZAS_DIA", "20")
     monkeypatch.setenv("LIMITE_IP_POR_MINUTO", "60")
     monkeypatch.setenv("DIAS_TRAS_PROCESADO", "30")
     monkeypatch.setenv("RETENCION_MAXIMA_DIAS", "180")
@@ -61,9 +64,10 @@ def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("OSM_OAUTH_CLIENT_SECRET", "secreto-oauth-prueba")
     monkeypatch.setenv("OSM_OAUTH_REDIRECT_URI", "http://testserver/coordinacion/retorno")
     monkeypatch.setenv("COORDINADORES", "303")
+    monkeypatch.setenv("COORDINACION_ABIERTA", "false")
     monkeypatch.setenv("SESION_COORD_SECRETO", "secreto-sesion-prueba")
     monkeypatch.setenv("COOKIE_COORD_SEGURA", "false")
-    monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir")
+    monkeypatch.setenv("TEXTO_ACEPTACION_VERSION", "privacidad-2026-12")
     monkeypatch.setenv("USUARIOS_PERMITIDOS", "")
     monkeypatch.setenv("MODO_ABIERTO", "true")
     monkeypatch.setenv("RESPALDO_CLAVE", "AGE-SECRET-KEY-PRUEBA-NO-REAL")
@@ -75,6 +79,9 @@ def entorno(tmp_path, monkeypatch):
         max_audio_segundos=60,
         max_audios_dia=100,
         audio_modo="guardar",
+        max_traza_kb=2048,
+        max_traza_puntos=50000,
+        max_trazas_dia=20,
         max_gb=1,
         usuarios_permitidos=frozenset(),
         modo_abierto=True,
@@ -90,13 +97,17 @@ def entorno(tmp_path, monkeypatch):
         osm_oauth_client_secret="secreto-oauth-prueba",
         osm_oauth_redirect_uri="http://testserver/coordinacion/retorno",
         coordinadores=frozenset({303}),
+        coordinacion_abierta=False,
         sesion_coord_secreto="secreto-sesion-prueba",
         cookie_coord_segura=False,
         ruta_datos=str(datos),
         respaldo_destino=str(tmp_path / "respaldos"),
         respaldo_clave="AGE-SECRET-KEY-PRUEBA-NO-REAL",
-        texto_aceptacion_version="borrador-por-decidir",
+        texto_aceptacion_version="privacidad-2026-12",
         modelos_dir=str(MODELOS),
+        mapillary_usuario="",
+        mapillary_token="",
+        mapillary_organizacion="",
     )
     yield {"config": config, "estado": estado, "datos": datos, "base": base, "tmp": tmp_path}
     servidor.shutdown()
@@ -119,7 +130,7 @@ def aceptar(client: TestClient, token: str = "token-secreto-ejemplo", version_ap
     respuesta = client.post(
         "/v1/aceptaciones",
         headers=auth(token),
-        json={"version_texto": "borrador-por-decidir", "version_app": version_app},
+        json={"version_texto": "privacidad-2026-12", "version_app": version_app},
     )
     assert respuesta.status_code == 200, respuesta.text
 
@@ -151,7 +162,7 @@ def aceptar_audio(client: TestClient, token: str = "token-secreto-ejemplo") -> N
         "/v1/aceptaciones",
         headers=auth(token),
         json={
-            "version_texto": "borrador-por-decidir",
+            "version_texto": "privacidad-2026-12",
             "version_app": "1.0",
             "autoriza_audio": True,
         },

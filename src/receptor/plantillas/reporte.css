@@ -1,0 +1,76 @@
+/* Map layout for the coordinator report. Brand colors come from /marca.css. */
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+
+.controles label {
+  flex-direction: row;
+  align-items: center;
+}
+
+#mapa {
+  position: relative;
+  width: 100%;
+  height: 28rem;
+  overflow: hidden;
+  background: var(--niebla);
+  border: 1px solid var(--gris);
+  cursor: grab;
+}
+
+#mapa .tesela {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  pointer-events: none;
+}
+
+#mapa svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#mapa .marca {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  pointer-events: auto;
+}
+
+#mapa .marca-foto {
+  background: #FF6B5D;
+}
+
+#mapa .marca-audio {
+  background: #001487;
+}
+
+.mapa-controles {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.atribucion {
+  font-size: 0.9rem;
+  color: var(--gris);
+}
+
+@media (max-width: 640px) {
+  #mapa {
+    height: 20rem;
+  }
+}

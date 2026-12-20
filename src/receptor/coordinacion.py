@@ -22,6 +22,7 @@ from receptor.auditoria import registrar
 from receptor.fotos import revocar_aceptaciones
 from receptor.identidad import Identidad, consultar_osm
 from receptor.limites import comprobar_limite_ip
+from receptor.mapillary import crear_subidor, ejecutar_lote, foto_revisada, resumen_lote
 from receptor.procesado import (
     ahora_utc,
     deshacer,
@@ -88,11 +89,18 @@ def _purgar_oauth(estados: dict) -> None:
         estados.pop(mas_viejo, None)
 
 
+def autorizado_para_coordinar(config, osm_id: int) -> bool:
+    # An empty COORDINADORES list stays closed unless COORDINACION_ABIERTA is true.
+    if config.coordinacion_abierta:
+        return True
+    return osm_id in config.coordinadores
+
+
 def exigir_coordinador(request: Request) -> dict:
     sesion = sesion_actual(request)
     if sesion is None:
         raise HTTPException(status_code=401, detail="Debe entrar como coordinador.")
-    if sesion["osm_id"] not in request.app.state.config.coordinadores:
+    if not autorizado_para_coordinar(request.app.state.config, sesion["osm_id"]):
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     return sesion
 
@@ -180,6 +188,33 @@ def _consultar_audios(conexion, filtros: dict):
     return conexion.execute(sql, args).fetchall()
 
 
+def _consultar_trazas(conexion, filtros: dict):
+    sql = "SELECT * FROM trazas WHERE 1=1"
+    args: list = []
+    if filtros["fecha_desde"]:
+        sql += " AND fecha >= ?"
+        args.append(filtros["fecha_desde"])
+    if filtros["fecha_hasta"]:
+        sql += " AND fecha <= ?"
+        args.append(filtros["fecha_hasta"])
+    # A trace matches a rectangle when its bounding box overlaps the filter.
+    if filtros["lat_min"] is not None:
+        sql += " AND lat_max >= ?"
+        args.append(filtros["lat_min"])
+    if filtros["lat_max"] is not None:
+        sql += " AND lat_min <= ?"
+        args.append(filtros["lat_max"])
+    if filtros["lon_min"] is not None:
+        sql += " AND lon_max >= ?"
+        args.append(filtros["lon_min"])
+    if filtros["lon_max"] is not None:
+        sql += " AND lon_min <= ?"
+        args.append(filtros["lon_max"])
+    sql, args = _filtrar_estado(sql, args, filtros)
+    sql += " ORDER BY fecha DESC, id DESC"
+    return conexion.execute(sql, args).fetchall()
+
+
 def _detalle_filtros(filtros: dict) -> str:
     partes = []
     for clave, valor in filtros.items():
@@ -215,14 +250,29 @@ def jpeg_para_josm(ruta: str, lat: float, lon: float, direccion: float | None) -
     return salida.getvalue()
 
 
+@router.get("/coordinacion/ayuda")
+def pagina_ayuda(request: Request):
+    # Help has no stored personal data. A coordinator session is optional.
+    sesion = sesion_actual(request)
+    osm_id = None
+    if sesion is not None and autorizado_para_coordinar(
+        request.app.state.config, sesion["osm_id"]
+    ):
+        osm_id = int(sesion["osm_id"])
+    return _pagina(request, "ayuda.html", {"osm_id": osm_id})
+
+
 @router.get("/coordinacion")
 def pagina_coordinacion(request: Request):
     sesion = sesion_actual(request)
     if sesion is None:
         return _pagina(request, "entrar.html", {})
+    if not autorizado_para_coordinar(request.app.state.config, sesion["osm_id"]):
+        raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     filtros = _filtros(request)
     filas = _consultar_fotos(request.app.state.db, filtros)
     filas_audio = _consultar_audios(request.app.state.db, filtros)
+    filas_traza = _consultar_trazas(request.app.state.db, filtros)
     registrar(
         request.app.state.db,
         sesion["osm_id"],
@@ -258,7 +308,23 @@ def pagina_coordinacion(request: Request):
         }
         for fila in filas_audio
     ]
+    trazas = [
+        {
+            "id": int(fila["id"]),
+            "osm_id": int(fila["osm_id"]),
+            "fecha": fila["fecha"],
+            "puntos": int(fila["puntos"]),
+            "lat_min": fila["lat_min"],
+            "lat_max": fila["lat_max"],
+            "lon_min": fila["lon_min"],
+            "lon_max": fila["lon_max"],
+            "estado": estado_de(fila),
+            "fecha_borrado": fecha_borrado(fila, config),
+        }
+        for fila in filas_traza
+    ]
     consulta = urlencode({k: v for k, v in filtros.items() if v is not None})
+    lote = resumen_lote(request.app.state.db)
     return _pagina(
         request,
         "lista.html",
@@ -267,8 +333,11 @@ def pagina_coordinacion(request: Request):
             "filtros": filtros,
             "fotos": fotos,
             "audios": audios,
+            "trazas": trazas,
             "consulta": consulta,
             "csrf": sesion["csrf"],
+            "mapillary_activa": config.mapillary_activa,
+            "mapillary": lote,
         },
     )
 
@@ -336,7 +405,7 @@ def retorno(request: Request, code: str = "", state: str = "") -> RedirectRespon
     except HTTPException:
         registrar(conexion, None, "login_rechazado", detalle="identidad")
         raise
-    if identidad.osm_id not in config.coordinadores:
+    if not autorizado_para_coordinar(config, identidad.osm_id):
         registrar(conexion, identidad.osm_id, "login_rechazado", detalle="lista")
         raise HTTPException(status_code=403, detail="Esta cuenta no está en la lista de coordinadores.")
     sesion_id = secrets.token_urlsafe(24)
@@ -401,6 +470,7 @@ def ver_foto(foto_id: int, request: Request):
         "motivo_procesado": fila["motivo_procesado"],
         "tiene_imagen": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
         "publicada_en": fila["publicada_en"],
+        "revisada_mapillary": foto_revisada(fila),
         "puede_deshacer": bool(fila["procesado_en"]) and fila["motivo_procesado"] == "uso_terminado",
     }
     return _pagina(
@@ -572,14 +642,48 @@ def procesar_usuario_coord(
     cuando = ahora_utc()
     fotos = conexion.execute("SELECT id FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
     audios = conexion.execute("SELECT id FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    trazas = conexion.execute("SELECT id FROM trazas WHERE osm_id = ?", (osm_id,)).fetchall()
     for fila in fotos:
         marcar(conexion, "fotos", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
         registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     for fila in audios:
         marcar(conexion, "audios", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
         registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
+    for fila in trazas:
+        marcar(conexion, "trazas", int(fila["id"]), "solicitud_titular", sesion["osm_id"], cuando)
+        registrar(conexion, sesion["osm_id"], "solicitud_titular", objetivo=str(int(fila["id"])))
     revocar_aceptaciones(conexion, osm_id)
     conexion.commit()
+    return RedirectResponse("/coordinacion", status_code=303)
+
+
+@router.post("/coordinacion/mapillary")
+def subir_lote_mapillary(
+    request: Request,
+    csrf: str | None = Form(None),
+) -> RedirectResponse:
+    sesion = exigir_coordinador(request)
+    exigir_csrf(sesion, csrf)
+    config = request.app.state.config
+    if not config.mapillary_activa:
+        raise HTTPException(
+            status_code=503,
+            detail="La subida a Mapillary está apagada hasta configurar las variables del servidor.",
+        )
+    subidor = getattr(request.app.state, "subidor_mapillary", None) or crear_subidor(config)
+    # The button uploads the current reviewed batch without waiting for Sunday.
+    resultado = ejecutar_lote(
+        config,
+        request.app.state.db,
+        subidor,
+        exigir_domingo=False,
+    )
+    registrar(
+        request.app.state.db,
+        sesion["osm_id"],
+        "subir_mapillary",
+        detalle=f"subidas={resultado['subidas']},fallidas={resultado['fallidas']}",
+    )
     return RedirectResponse("/coordinacion", status_code=303)
 
 
@@ -726,3 +830,56 @@ def deshacer_audio(
     conexion.commit()
     registrar(conexion, sesion["osm_id"], "deshacer_procesado", objetivo=str(audio_id))
     return RedirectResponse(f"/coordinacion/audios/{audio_id}", status_code=303)
+
+
+def _traza_visible(conexion, traza_id: int):
+    fila = conexion.execute("SELECT * FROM trazas WHERE id = ?", (traza_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    return fila
+
+
+@router.get("/coordinacion/trazas/{traza_id}")
+def ver_traza(traza_id: int, request: Request):
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute("SELECT * FROM trazas WHERE id = ?", (traza_id,)).fetchone()
+    if fila is None or oculto(fila):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    registrar(request.app.state.db, sesion["osm_id"], "ver_traza", objetivo=str(traza_id))
+    traza = {
+        "id": int(fila["id"]),
+        "osm_id": int(fila["osm_id"]),
+        "fecha": fila["fecha"],
+        "puntos": int(fila["puntos"]),
+        "lat_min": fila["lat_min"],
+        "lat_max": fila["lat_max"],
+        "lon_min": fila["lon_min"],
+        "lon_max": fila["lon_max"],
+        "version_gpx": fila["version_gpx"],
+        "tiene_archivo": bool(fila["ruta"] and os.path.isfile(fila["ruta"])),
+        "estado": estado_de(fila),
+        "fecha_borrado": fecha_borrado(fila, request.app.state.config),
+        "motivo_procesado": fila["motivo_procesado"],
+    }
+    return _pagina(
+        request,
+        "traza.html",
+        {"osm_id": int(sesion["osm_id"]), "traza": traza, "csrf": sesion["csrf"]},
+    )
+
+
+@router.get("/coordinacion/trazas/{traza_id}/archivo")
+def archivo_traza(traza_id: int, request: Request) -> FileResponse:
+    sesion = exigir_coordinador(request)
+    fila = request.app.state.db.execute(
+        "SELECT ruta, motivo_procesado FROM trazas WHERE id = ?",
+        (traza_id,),
+    ).fetchone()
+    if fila is None or oculto(fila) or not fila["ruta"] or not os.path.isfile(fila["ruta"]):
+        raise HTTPException(status_code=404, detail="No se encontró esa traza.")
+    registrar(request.app.state.db, sesion["osm_id"], "descargar_traza", objetivo=str(traza_id))
+    return FileResponse(
+        fila["ruta"],
+        media_type="application/gpx+xml",
+        filename=f"traza-{traza_id}.gpx",
+    )

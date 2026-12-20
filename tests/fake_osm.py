@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlparse
 
 
 USUARIOS = {
@@ -21,11 +21,73 @@ CODIGOS = {
 }
 
 
+CHANGESET_CALLE = {
+    "id": 9001,
+    "created_at": "2026-12-18T15:00:00Z",
+    "closed_at": "2026-12-18T16:00:00Z",
+    "open": False,
+    "changes_count": 4,
+    "created_count": 2,
+    "modified_count": 1,
+    "deleted_count": 1,
+    "uid": 101,
+    "user": "usuario-uno",
+    "min_lat": 4.65,
+    "min_lon": -74.06,
+    "max_lat": 4.66,
+    "max_lon": -74.05,
+    "tags": {
+        "created_by": "CalleCompleta 1.2",
+        "hashtags": "#CalleCompleta;#AC3",
+        "comment": "Andenes #CalleCompleta",
+        "CalleCompleta:quest_type": "surface",
+    },
+}
+
+CHANGESET_AJENO = {
+    "id": 9002,
+    "created_at": "2026-12-18T15:30:00Z",
+    "closed_at": "2026-12-18T16:10:00Z",
+    "open": False,
+    "changes_count": 9,
+    "created_count": 9,
+    "modified_count": 0,
+    "deleted_count": 0,
+    "uid": 202,
+    "user": "usuario-dos",
+    "tags": {
+        "created_by": "iD 2.0",
+        "hashtags": "#survey",
+        "comment": "otro editor",
+    },
+}
+
+OSC_CALLE = b"""<?xml version="1.0" encoding="UTF-8"?>
+<osmChange version="0.6">
+  <create>
+    <node id="1" lat="4.65" lon="-74.06"/>
+    <way id="2"/>
+  </create>
+  <modify>
+    <node id="3" lat="4.651" lon="-74.061"/>
+  </modify>
+  <delete>
+    <node id="4"/>
+  </delete>
+</osmChange>
+"""
+
+
 class EstadoFake:
     def __init__(self) -> None:
         self.llamadas_identidad = 0
         self.user_agents: list[str] = []
         self.tokens_vistos: list[str] = []
+        self.changesets = [CHANGESET_CALLE, CHANGESET_AJENO]
+        self.llamadas_changesets = 0
+        self.llamadas_descarga_changeset = 0
+        self.metodos_changeset: list[str] = []
+        self.fallar_changesets = False
 
 
 def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
@@ -60,10 +122,75 @@ def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
                 self.end_headers()
                 self.wfile.write(cuerpo)
                 return
+            ruta = urlparse(self.path)
+            if ruta.path in {"/api/0.6/changesets", "/api/0.6/changesets.json"}:
+                estado.llamadas_changesets += 1
+                estado.metodos_changeset.append("GET")
+                estado.user_agents.append(self.headers.get("User-Agent", ""))
+                if estado.fallar_changesets:
+                    self.send_response(503)
+                    self.end_headers()
+                    return
+                qs = parse_qs(ruta.query)
+                desde = (qs.get("from") or [""])[0][:10]
+                hasta = (qs.get("to") or [""])[0][:10]
+                items = []
+                for item in estado.changesets:
+                    creado = str(item.get("created_at") or "")[:10]
+                    if desde and creado and creado < desde:
+                        continue
+                    if hasta and creado and creado >= hasta:
+                        continue
+                    items.append(item)
+                cuerpo = json.dumps({"version": "0.6", "changesets": items}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(cuerpo)))
+                self.end_headers()
+                self.wfile.write(cuerpo)
+                return
+            if ruta.path.startswith("/api/0.6/changeset/") and ruta.path.endswith("/download"):
+                estado.llamadas_descarga_changeset += 1
+                estado.metodos_changeset.append("GET")
+                partes = ruta.path.strip("/").split("/")
+                changeset_id = int(partes[3]) if len(partes) >= 5 else 0
+                if changeset_id != 9001:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/xml")
+                self.send_header("Content-Length", str(len(OSC_CALLE)))
+                self.end_headers()
+                self.wfile.write(OSC_CALLE)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def _rechazar_escritura_osm(self) -> bool:
+            ruta = urlparse(self.path).path
+            if ruta.startswith("/api/0.6/changeset"):
+                estado.metodos_changeset.append(self.command)
+                self.send_response(405)
+                self.end_headers()
+                return True
+            return False
+
+        def do_PUT(self) -> None:  # noqa: N802
+            if self._rechazar_escritura_osm():
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            if self._rechazar_escritura_osm():
+                return
             self.send_response(404)
             self.end_headers()
 
         def do_POST(self) -> None:  # noqa: N802
+            if self._rechazar_escritura_osm():
+                return
             if self.path.startswith("/oauth2/token"):
                 campos = parse_qs(self._leer().decode())
                 codigo = (campos.get("code") or [""])[0]

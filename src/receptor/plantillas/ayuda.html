@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ayuda de coordinación</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/coordinacion">Coordinación</a>
+      <a href="/coordinacion/reporte">Reporte del mapatón</a>
+      <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
+    </nav>
+  </header>
+  <main class="pagina">
+    <h1>Ayuda de coordinación</h1>
+    <p>Esta página explica la pantalla de coordinación del receptor de Calle Completa. Está escrita para quien revisa el trabajo de campo y no necesita conocer el código del servidor.</p>
+    {% if osm_id %}
+    <p>Sesión actual: id OSM {{ osm_id }}.</p>
+    {% endif %}
+
+    <nav class="ayuda-indice" aria-label="Temas de esta ayuda">
+      <p>Temas</p>
+      <ol>
+        <li><a href="#que-es">Qué es la coordinación</a></li>
+        <li><a href="#id-osm">El id OSM de la sesión</a></li>
+        <li><a href="#fechas">Filtros de fecha</a></li>
+        <li><a href="#rectangulo">Latitud y longitud: son filtros</a></li>
+        <li><a href="#estado">Filtro de estado</a></li>
+        <li><a href="#fotos">Fotos</a></li>
+        <li><a href="#audios">Audios</a></li>
+        <li><a href="#trazas">Trazas</a></li>
+        <li><a href="#procesado">Estado procesado</a></li>
+        <li><a href="#difuminado">Revisión del difuminado</a></li>
+        <li><a href="#josm">ZIP para JOSM</a></li>
+        <li><a href="#mapillary">Mapillary</a></li>
+        <li><a href="#reporte">Reporte del mapatón</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="que-es">Qué es la coordinación</h2>
+    <p>La coordinación es la parte privada del servidor. Ahí una persona autorizada entra con su cuenta de OpenStreetMap y revisa lo que la aplicación Calle Completa envió: fotos ya difuminadas, notas de voz y, si las hay, trazas GPX del recorrido.</p>
+    <p>Desde esa pantalla se puede filtrar la lista, abrir cada ítem, marcar lo que ya se usó, descargar un ZIP para JOSM, subir el lote revisado a Mapillary cuando esa opción está encendida, y abrir el reporte del mapatón. Cada consulta queda registrada. El servidor no edita OpenStreetMap.</p>
+
+    <h2 id="id-osm">El id OSM de la sesión</h2>
+    <p>Cuando entra, la página muestra «Id OSM» seguido de un número. Ese número es el identificador numérico de la cuenta de OpenStreetMap con la que usted inició sesión. No es el nombre de usuario y no es el id de una foto.</p>
+    <p>En las tablas, la columna «Id OSM» es otra cosa: es el número de la persona que envió esa foto, ese audio o esa traza. Sirve para saber de quién es cada envío. El recuadro «Id OSM del usuario», más abajo, pide ese mismo número cuando hay que marcar todo lo de una persona.</p>
+
+    <h2 id="fechas">Filtros de fecha</h2>
+    <p>Los campos «Desde» y «Hasta» recortan la lista por la fecha del envío. Use el formato año-mes-día, por ejemplo 2026-12-18. Si deja un campo vacío, ese extremo no se aplica. Pulse «Filtrar» para ver el resultado. El ZIP para JOSM usa los mismos filtros que la lista.</p>
+
+    <h2 id="rectangulo">Latitud y longitud: son filtros</h2>
+    <p>Los campos «Latitud mínima», «Latitud máxima», «Longitud mínima» y «Longitud máxima» no guardan una ubicación nueva y no mueven el mapa. Son filtros. Juntos describen un rectángulo sobre el mapa.</p>
+    <p>Si completa uno o varios de esos campos y pulsa «Filtrar», la lista solo muestra las fotos y los audios cuya posición cae dentro de ese rectángulo. Una traza aparece si su propio rectángulo se cruza con el filtro. Si deja los cuatro campos vacíos, no hay recorte geográfico.</p>
+    <p>En Colombia la latitud suele ser positiva, cerca de 4, y la longitud suele ser negativa, cerca de −74. Un ejemplo de recorte para un sector de Bogotá sería latitud mínima 4,60, latitud máxima 4,70, longitud mínima −74,10 y longitud máxima −74,00.</p>
+
+    <h2 id="estado">Filtro de estado</h2>
+    <p>El campo «Estado» deja ver todos los ítems, solo los pendientes o solo los procesados. Pendiente significa que nadie lo ha marcado todavía. Procesado significa que un coordinador ya lo usó o lo revisó, según se explica más abajo.</p>
+
+    <h2 id="fotos">Fotos</h2>
+    <p>La tabla de fotos muestra el número interno, el id OSM de quien la envió, la fecha, la posición, el estado y la fecha prevista de borrado. El enlace «ver» abre la foto difuminada y sus datos. Abrir la foto no cambia el estado.</p>
+    <p>En la ficha de la foto se responde si el difuminado quedó bien, se marca «Terminé de usar» y, si corresponde, se puede deshacer esa marca.</p>
+
+    <h2 id="audios">Audios</h2>
+    <p>La tabla de audios funciona igual: número, id OSM, fecha, posición, estado y borrado. El enlace «ver» abre la nota de voz. Si el servidor guardó el archivo, se puede oír. También se muestra el texto transcrito cuando existe. Abrir o reproducir el audio no cambia el estado.</p>
+    <p>Un audio pendiente se puede marcar en la lista o en su ficha. El ZIP para JOSM no incluye los archivos de audio; incluye un texto con los datos y la transcripción.</p>
+
+    <h2 id="trazas">Trazas</h2>
+    <p>Si Calle Completa envió la traza GPX del recorrido, aparece una tabla de trazas. Cada fila muestra el número, el id OSM, la fecha, cuántos puntos tiene y el rectángulo que cubre el recorrido. El enlace «ver» abre la ficha. El enlace «descargar» baja el archivo GPX.</p>
+    <p>Si no hay trazas con el filtro actual, la tabla lo dice. Las trazas no se marcan con la casilla de fotos y audios. El reporte del mapatón las dibuja en el mapa.</p>
+
+    <h2 id="procesado">Estado procesado</h2>
+    <p>Procesado quiere decir que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita para esa revisión. El servidor borra más adelante lo procesado, según los plazos publicados en la página de inicio.</p>
+    <p>Hay varias formas de marcar. En la ficha, «Terminé de usar». En la lista, se eligen casillas y se pulsa «Marcar como procesadas»: en las fotos, la casilla solo aparece cuando ya se respondió la pregunta del difuminado. El formulario «Marcar como procesado todo lo de este usuario» oculta fotos, audios y trazas de esa persona y revoca sus aceptaciones.</p>
+    <p>Mientras el archivo no se haya borrado, «Deshacer» devuelve el ítem a pendiente, salvo cuando el motivo es una solicitud de la persona titular o un difuminado deficiente.</p>
+
+    <h2 id="difuminado">Revisión del difuminado</h2>
+    <p>El servidor difumina caras y placas de forma automática, y ese paso puede fallar. En cada foto pendiente hay que responder «¿El difuminado quedó bien?».</p>
+    <p>Si la respuesta es sí, la foto sigue disponible para revisarla y para el ZIP. Si la respuesta es no, la imagen se borra al momento y la fila queda procesada. Esa decisión no se deshace. El difuminado automático no sustituye esta revisión.</p>
+
+    <h2 id="josm">ZIP para JOSM</h2>
+    <p>El enlace «Descargar ZIP para JOSM» arma un archivo con las fotos difuminadas que coinciden con el filtro actual. Cada foto lleva la posición, y la dirección de la cámara si existe, en una copia de los metadatos. El ZIP también trae fotos.txt y audios.txt. No incluye archivos de audio, originales ni claves de acceso.</p>
+    <p>Ese ZIP sirve para abrir las fotos en JOSM sobre el mapa. El servidor no escribe nada en OpenStreetMap.</p>
+
+    <h2 id="mapillary">Mapillary</h2>
+    <p>Si el servidor tiene configurada la cuenta de Mapillary, la lista muestra el lote de fotos ya revisadas. Revisada quiere decir que el difuminado quedó bien y que se marcó «Terminé de usar». El lote sale el domingo siguiente a esa revisión, hora de Bogotá. El botón «Subir lote revisado a Mapillary» lo envía ahora, sin esperar al domingo. Si la subida está apagada, la página lo dice y no se envía ninguna foto.</p>
+    <p>La foto guardada en este servidor sigue sin la posición en el archivo. La copia que se envía sí lleva la posición y la hora. Una foto queda publicada solo si la subida termina bien. Si falla, se puede reintentar.</p>
+
+    <h2 id="reporte">Reporte del mapatón</h2>
+    <p>El enlace «Reporte del mapatón» abre <a href="/coordinacion/reporte">/coordinacion/reporte</a>. Usa la misma sesión de coordinación. Ahí se elige un período de fechas, de hasta 31 días, y se ven los conteos de fotos, audios, trazas y usuarios OSM.</p>
+    <p>El reporte muestra un mapa de fondo de OpenStreetMap, con las trazas, las fotos y los audios de ese período. Las capas se pueden encender y apagar. El área mapeada es aproximada: es el rectángulo que cubre esos envíos, no una medición del terreno. También resume los changesets públicos de Calle Completa. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado.</p>
+
+    <p><a class="boton" href="/coordinacion">Volver a coordinación</a></p>
+  </main>
+</body>
+</html>

@@ -81,6 +81,7 @@ def test_portada_sin_recursos_externos(cliente):
     externos = {href for href in hrefs if href.startswith("http://") or href.startswith("https://")}
     assert externos == ENLACES_EXTERNOS
     assert "/coordinacion" in hrefs
+    assert "/marca.css" in hrefs
     locales = [href for href in hrefs if href not in ENLACES_EXTERNOS]
     assert locales
     assert all(not href.startswith("http://") and not href.startswith("https://") for href in locales)

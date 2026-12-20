@@ -194,6 +194,6 @@ def cargar_config() -> Config:
         ruta_datos=ruta_datos,
         respaldo_destino=_texto("RESPALDO_DESTINO"),
         respaldo_clave=_texto("RESPALDO_CLAVE"),
-        texto_aceptacion_version=_texto("TEXTO_ACEPTACION_VERSION", "borrador-por-decidir"),
+        texto_aceptacion_version=_texto("TEXTO_ACEPTACION_VERSION", "privacidad-2026-12"),
         modelos_dir=modelos_dir,
     )

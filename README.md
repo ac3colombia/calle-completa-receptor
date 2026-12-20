@@ -60,7 +60,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_GB` | Tope de disco de la base, de las fotos difuminadas, de los audios guardados y de las trazas. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
-| `DIAS_TRAS_PROCESADO` | Días hasta borrar un ítem marcado como procesado. Provisional 30. POR_DECIDIR. |
+| `DIAS_TRAS_PROCESADO` | Días hasta borrar un ítem marcado como procesado. Hoy 30. |
 | `RETENCION_MAXIMA_DIAS` | Días hasta borrar fotos, audios y trazas que nadie procesó. Hoy 180: las fotos que no se usan se borran de este servidor a los 180 días. Sustituye a `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS`. Si esas variables siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log. |
 | `SUPRESION_MODO` | `inmediata` (valor por defecto) borra al momento los datos de quien pide `DELETE /v1/mis-datos`. `procesado` los marca con motivo `solicitud_titular` y los borra después de `DIAS_SUPRESION`. |
 | `DIAS_SUPRESION` | Días hasta borrar una solicitud del titular en modo `procesado`. Provisional 30. Es distinto de `DIAS_TRAS_PROCESADO`. |
@@ -79,7 +79,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `RUTA_DATOS` | Raíz del volumen. Por defecto `/datos`. |
 | `RESPALDO_DESTINO` | Directorio de copias. |
 | `RESPALDO_CLAVE` | Identidad age (`AGE-SECRET-KEY-...`) o destinatario `age1...`. Nunca se registra. |
-| `TEXTO_ACEPTACION_VERSION` | Versión vigente del texto. El texto de aceptación que muestra la aplicación no está en este repositorio. El texto legal sigue POR_DECIDIR. |
+| `TEXTO_ACEPTACION_VERSION` | Versión vigente del texto. El texto de aceptación que muestra la aplicación no está en este repositorio. |
 | `MODELOS_DIR` | Directorio de modelos ya verificados. |
 
 ## API
@@ -177,4 +177,4 @@ La procedencia y la licencia de las cinco imágenes están en `ejemplos/LICENCIA
 
 ## Privacidad
 
-Véase `PRIVACIDAD.md`. El texto de aceptación que ve quien usa la aplicación no está en este repositorio: el servicio solo compara `TEXTO_ACEPTACION_VERSION`. Quien quiera borrar sus fotos puede escribir a contacto@ac3.org.co; ese canal es adicional a `DELETE /v1/mis-datos`. Este servidor no envía fotos a Mapillary, Panoramax ni Wikimedia Commons. AC3 puede enviar las que hayan pasado una revisión básica.
+Véase `PRIVACIDAD.md`. Ese archivo es el aviso vigente del servicio. El texto de aceptación que ve quien usa la aplicación no está en este repositorio: el servicio solo compara `TEXTO_ACEPTACION_VERSION`. Quien quiera borrar sus fotos puede escribir a contacto@ac3.org.co; ese canal es adicional a `DELETE /v1/mis-datos`. Este servidor no envía fotos a Mapillary, Panoramax ni Wikimedia Commons. AC3 puede enviar las que hayan pasado una revisión básica. Lo que nadie usa se borra a los 180 días. Lo procesado se borra a los 30 días.

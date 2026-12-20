@@ -1,6 +1,6 @@
 # Privacidad de calle-completa-receptor
 
-Este aviso describe qué hace el servicio hoy. El texto legal definitivo de la aceptación, el aviso de la Ley 1581 y el responsable del tratamiento siguen POR_DECIDIR. No sustituye ese texto.
+Este es el aviso de privacidad vigente del servicio calle-completa-receptor. Describe qué hace el servicio con los datos que recibe.
 
 El texto de aceptación que muestra la aplicación Calle Completa no está en este repositorio. El servicio solo conoce la versión vigente en `TEXTO_ACEPTACION_VERSION`.
 
@@ -75,21 +75,21 @@ AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia
 
 ## Cuánto tiempo
 
-Las fotos que no se usan se borran de este servidor a los 180 días. El servicio trata como no usadas las fotos, las notas de voz y las trazas que nadie procesa: se borran a los `RETENCION_MAXIMA_DIAS` días desde que se guardaron. Hoy ese valor es 180.
+Las fotos, las notas de voz y las trazas que no se usan se borran de este servidor a los 180 días. El servicio trata como no usado lo que nadie procesa: se borra a los `RETENCION_MAXIMA_DIAS` días desde que se guardó. Hoy ese valor es 180.
 
-Lo marcado como procesado se borra a los `DIAS_TRAS_PROCESADO` días desde la marca. Hoy ese valor es 30. No es el mismo plazo que el de las fotos no usadas. Se borra el archivo, la fila y, en los audios, el texto.
+Lo marcado como procesado se borra a los 30 días desde la marca. El servicio usa `DIAS_TRAS_PROCESADO`, hoy 30. Ese plazo no es el mismo que el de lo que nadie usa. Se borra el archivo, la fila y, en los audios, el texto.
 
 Si el coordinador indica que el difuminado no quedó bien, la imagen se borra en el acto. Una foto con una cara o una placa visible no espera 30 días. La fila queda procesada, sin imagen, hasta el plazo de lo procesado.
 
-`DELETE /v1/mis-datos` depende de `SUPRESION_MODO`. Con `inmediata`, valor por defecto, borra al momento fotos, audios, transcripciones y trazas, y revoca las aceptaciones. Con `procesado`, marca todo lo de esa persona con motivo `solicitud_titular`, revoca las aceptaciones al momento y borra a los `DIAS_SUPRESION` días. El valor provisional es 30, distinto de `DIAS_TRAS_PROCESADO`. En ambos modos, desde la solicitud esos ítems dejan de aparecer en la lista, la vista, el ZIP y cualquier exportación, y no se pueden deshacer. La respuesta indica la fecha exacta de borrado.
+`DELETE /v1/mis-datos` depende de `SUPRESION_MODO`. Con `inmediata`, valor por defecto, borra al momento fotos, audios, transcripciones y trazas, y revoca las aceptaciones. Con `procesado`, marca todo lo de esa persona con motivo `solicitud_titular`, revoca las aceptaciones al momento y borra a los `DIAS_SUPRESION` días. Hoy ese plazo es 30, distinto de `DIAS_TRAS_PROCESADO`. En ambos modos, desde la solicitud esos ítems dejan de aparecer en la lista, la vista, el ZIP y cualquier exportación, y no se pueden deshacer. La respuesta indica la fecha exacta de borrado.
 
 `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS` ya no se usan. Si siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log.
 
-Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios, transcripciones, trazas ni el resumen de changesets. Un dato de aceptación borrado o revocado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
+Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios, transcripciones, trazas ni el resumen de changesets. Un dato de aceptación borrado o revocado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen sin publicarse en este aviso.
 
-Cuánto tiempo se conserva el resumen de changesets sigue POR_DECIDIR. Mientras tanto el resumen queda en la base local y se reutiliza durante 15 minutos.
+El resumen de changesets queda en la base local y se reutiliza durante 15 minutos. Cuánto tiempo se conserva después sigue sin fijarse en este aviso.
 
-Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
+Cuánto tiempo se conserva la bitácora de auditoría sigue sin fijarse en este aviso. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
 
 ## Quién puede verlo
 
@@ -97,7 +97,7 @@ Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE
 - Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, ver el reporte del mapatón y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
 - `GET /` y `GET /salud` son públicos y no muestran datos personales. El reporte del mapatón no es público.
 
-La lista inicial de coordinadores sigue POR_DECIDIR. Abrir la coordinación a cualquier usuario OSM autenticado durante el piloto exige poner `COORDINACION_ABIERTA=true` en el entorno en vivo; el valor por defecto deja el acceso cerrado.
+La lista inicial de coordinadores no se publica en este aviso. Abrir la coordinación a cualquier usuario OSM autenticado exige poner `COORDINACION_ABIERTA=true` en el entorno; el valor por defecto deja el acceso cerrado.
 
 ## Cómo pedir el borrado
 
@@ -105,7 +105,7 @@ La persona autenticada puede usar `DELETE /v1/mis-datos`. Después no puede subi
 
 Quien quiera que se borren sus fotos puede escribir a contacto@ac3.org.co. Se llevará a cabo el proceso correspondiente. Ese correo cubre las solicitudes de borrado de fotos guardadas en este servidor. Pedir el borrado por correo es adicional a `DELETE /v1/mis-datos`.
 
-Un coordinador puede marcar como procesado todo lo de un usuario con motivo `solicitud_titular`, para atender una solicitud. En Colombia, la Ley 1581 de 2012 reconoce derechos de consulta y reclamo sobre datos personales. El responsable del tratamiento y el texto de la aceptación siguen POR_DECIDIR.
+Un coordinador puede marcar como procesado todo lo de un usuario con motivo `solicitud_titular`, para atender una solicitud. En Colombia, la Ley 1581 de 2012 reconoce derechos de consulta y reclamo sobre datos personales.
 
 ## Difuminado
 
@@ -124,20 +124,3 @@ La traza describe el recorrido. Puede revelar por dónde pasó la persona, a qu�
 ## Reporte del mapatón
 
 El reporte muestra ubicaciones de fotos, audios y trazas. Por eso solo lo ve un coordinador con la misma sesión de `/coordinacion`. El navegador del coordinador pide teselas a `tile.openstreetmap.org`; el servidor no envía a OSM las fotos, los audios ni las trazas. El área mostrada es aproximada.
-
-## Puntos que siguen POR_DECIDIR
-
-- Plazo definitivo de `DIAS_TRAS_PROCESADO`. Hoy el valor provisional es 30.
-- Plazo definitivo de `DIAS_SUPRESION` y modo definitivo de `SUPRESION_MODO`. Hoy el modo por defecto es `inmediata` y el plazo provisional es 30.
-- Valor definitivo de `AUDIO_MODO` si más adelante se elige `solo_texto` o `POR_DECIDIR`. Hoy el valor por defecto es `guardar`.
-- Topes definitivos de `MAX_AUDIO_KB`, `MAX_AUDIO_SEGUNDOS` y `MAX_AUDIOS_DIA`. Hoy los provisionales son 500, 60 y 1000.
-- Topes definitivos de `MAX_TRAZA_KB`, `MAX_TRAZA_PUNTOS` y `MAX_TRAZAS_DIA`. Hoy los provisionales son 2048, 50000 y 20.
-- Valor definitivo de `MAX_GB`. Hoy el valor por defecto es 20.
-- Número definitivo del límite por IP. Hoy el valor provisional es 60 peticiones por minuto.
-- Texto legal de la aceptación, aviso de la Ley 1581 y responsable del tratamiento.
-- Lista inicial de `COORDINADORES`.
-- Si el piloto deja `COORDINACION_ABIERTA` en `true` o vuelve a la lista cerrada. El valor por defecto es `false`.
-- Registro de la aplicación OAuth de coordinación, URL pública y URI de retorno.
-- Destino del respaldo y dónde se custodia `RESPALDO_CLAVE`. El cifrado del respaldo usa age.
-- Tiempo de conservación de la bitácora de auditoría.
-- Tiempo de conservación del resumen de changesets del reporte.

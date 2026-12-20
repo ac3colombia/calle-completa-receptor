@@ -4,7 +4,7 @@ Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un mome
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
-Este repositorio recibe la traza GPX del mapatón, pero no incluye el mapa ni el reporte del mapatón. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
+Este repositorio recibe la traza GPX del mapatón y publica un reporte de coordinación con mapa. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
 
 ## Instalación local
 
@@ -66,7 +66,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `DIAS_SUPRESION` | Días hasta borrar una solicitud del titular en modo `procesado`. Provisional 30. Es distinto de `DIAS_TRAS_PROCESADO`. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
 | `PROXIES_DE_CONFIANZA` | IPs o redes del proxy de confianza, separadas por coma. Solo si la petición llega desde una de ellas se toma la IP del cliente de `CF-Connecting-IP` o del último salto válido de `X-Forwarded-For`. Vacío: esas cabeceras se ignoran. |
-| `OSM_API_BASE` | API para validar el token. Por defecto `https://api.openstreetmap.org`. |
+| `OSM_API_BASE` | API para validar el token y para descargar, en solo lectura, los changesets públicos. Por defecto `https://api.openstreetmap.org`. |
 | `OSM_OAUTH_BASE` | Base de OAuth. Por defecto `https://www.openstreetmap.org`. |
 | `OSM_OAUTH_CLIENT_ID` | App OAuth de coordinación. Vacío en el ejemplo. |
 | `OSM_OAUTH_CLIENT_SECRET` | Secreto de esa app. Solo en el entorno. |
@@ -110,7 +110,11 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
-Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado. Una traza también queda `pendiente` al guardarse. La lista de coordinación muestra que la traza existe y permite descargar el GPX. Esta versión no dibuja el mapa ni arma el reporte del mapatón.
+Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado. Una traza también queda `pendiente` al guardarse. La lista de coordinación muestra que la traza existe y permite descargar el GPX.
+
+`/coordinacion/reporte` usa la misma sesión que `/coordinacion` y solo la ve un coordinador ya ingresado. El recorte del mapatón es el rango de fechas que se elige en la página. El mapa de fondo usa teselas de OpenStreetMap, con atribución visible y sin clave de API. Encima van las trazas, las fotos difuminadas y los audios. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado. El área mapeada es aproximada: el rectángulo que cubre las trazas, las fotos y los audios de ese recorte. La traza pertenece al usuario OSM que la subió.
+
+Un changeset cuenta como Calle Completa si `created_by` empieza por `CalleCompleta` o si `hashtags` contiene `CalleCompleta`. El servidor descarga esos changesets públicos con GET. No crea changesets, no los cierra y no escribe en OpenStreetMap. El resumen se guarda 15 minutos para no repetir la consulta en cada visita. Si OSM no responde, la página muestra el último resumen guardado y dice que la descarga no se pudo actualizar.
 
 La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, ver que una traza existe y descargarla, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario. `publicada_en` solo se registra; este servidor no publica nada.
 
@@ -162,7 +166,7 @@ La clave de respaldo no va en el repositorio.
 
 ## Pruebas
 
-Las pruebas usan una API falsa de OSM. No usan tokens reales. Antes de correrlas, descargue los modelos:
+Las pruebas usan una API falsa de OSM. No usan tokens reales ni llaman a la API real de OpenStreetMap, tampoco para changesets. Antes de correrlas, descargue los modelos:
 
 ```bash
 python scripts/descargar_modelos.py --destino modelos

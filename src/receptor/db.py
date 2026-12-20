@@ -96,6 +96,15 @@ CREATE INDEX IF NOT EXISTS idx_audios_usuario ON audios (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_audios_guardado ON audios (guardado_en);
 CREATE INDEX IF NOT EXISTS idx_trazas_usuario ON trazas (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_trazas_guardado ON trazas (guardado_en);
+
+CREATE TABLE IF NOT EXISTS resumen_changesets (
+    fecha_desde TEXT NOT NULL,
+    fecha_hasta TEXT NOT NULL,
+    actualizado_en TEXT NOT NULL,
+    resumen_json TEXT NOT NULL,
+    error TEXT,
+    PRIMARY KEY (fecha_desde, fecha_hasta)
+);
 """
 
 

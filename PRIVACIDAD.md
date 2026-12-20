@@ -47,7 +47,9 @@ La traza pide la misma aceptación vigente y no revocada que las fotos, y `autor
 
 Procesado significa que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita. Los motivos son `uso_terminado`, `solicitud_titular` y `difuminado_deficiente`.
 
-La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente` y `solicitud_titular`.
+La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular` y `reporte_mapaton`.
+
+Para el reporte del mapatón el servicio guarda un resumen de changesets públicos de OpenStreetMap: identificadores, conteos y, cuando la descarga del contenido funciona, el desglose por tipo de elemento. Ese resumen no incluye el token de nadie. La descarga es de solo lectura.
 
 ## Token de OpenStreetMap
 
@@ -67,7 +69,7 @@ La caché de identidad vive solo en memoria, 10 minutos, con el hash del token. 
 
 ## Para qué
 
-Las fotos difuminadas y las notas de voz sirven para revisar el trabajo de campo de Calle Completa. La traza GPX sirve para saber por dónde se recorrió el mapatón. Si un coordinador lo pide, el ZIP de JOSM lleva las fotos y, en `audios.txt`, el texto de cada nota. No lleva los archivos de audio ni las trazas. Un coordinador puede ver que una traza existe y descargar el GPX. Esta versión no dibuja el mapa ni publica el reporte del mapatón. La aceptación deja constancia de que la persona autorizó el guardado de fotos. El audio pide además `autoriza_audio`. La traza pide `autoriza_guardar`.
+Las fotos difuminadas y las notas de voz sirven para revisar el trabajo de campo de Calle Completa. La traza GPX sirve para saber por dónde se recorrió el mapatón. Si un coordinador lo pide, el ZIP de JOSM lleva las fotos y, en `audios.txt`, el texto de cada nota. No lleva los archivos de audio ni las trazas. Un coordinador puede ver que una traza existe y descargar el GPX. El reporte `/coordinacion/reporte` muestra el mapa, las trazas, las fotos, los audios, los conteos y el resumen de changesets. El área mapeada que muestra es aproximada. La aceptación deja constancia de que la persona autorizó el guardado de fotos. El audio pide además `autoriza_audio`. La traza pide `autoriza_guardar`.
 
 AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Este servidor no hace ese envío.
 
@@ -83,15 +85,17 @@ Si el coordinador indica que el difuminado no quedó bien, la imagen se borra en
 
 `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS` ya no se usan. Si siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log.
 
-Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios, transcripciones ni trazas. Un dato de aceptación borrado o revocado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
+Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios, transcripciones, trazas ni el resumen de changesets. Un dato de aceptación borrado o revocado sigue en las copias hasta que esas copias rotan. `RESPALDO_CONSERVAR` indica cuántas copias se guardan; el valor de ejemplo es 7. El tiempo real hasta que el dato desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. La rotación no cambia. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
+
+Cuánto tiempo se conserva el resumen de changesets sigue POR_DECIDIR. Mientras tanto el resumen queda en la base local y se reutiliza durante 15 minutos.
 
 Cuánto tiempo se conserva la bitácora de auditoría sigue POR_DECIDIR. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
 
 ## Quién puede verlo
 
 - La persona autenticada puede ver su propia aceptación y pedir el borrado de sus datos.
-- Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
-- `GET /` y `GET /salud` son públicos y no muestran datos personales.
+- Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, ver el reporte del mapatón y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
+- `GET /` y `GET /salud` son públicos y no muestran datos personales. El reporte del mapatón no es público.
 
 La lista inicial de coordinadores sigue POR_DECIDIR. Abrir la coordinación a cualquier usuario OSM autenticado durante el piloto exige poner `COORDINACION_ABIERTA=true` en el entorno en vivo; el valor por defecto deja el acceso cerrado.
 
@@ -115,7 +119,11 @@ El audio puede contener la voz de la persona y de quien esté cerca. Por eso pid
 
 ## Trazas GPX
 
-La traza describe el recorrido. Puede revelar por dónde pasó la persona, a qué hora y, si el archivo original traía esos datos, el nombre de quien lo grabó. Por eso se exige la aceptación vigente, `autoriza_guardar`, y se guarda una copia sin autor, nombre ni descripción. Un coordinador puede ver que la traza existe y descargarla. El archivo no se publica en una URL abierta.
+La traza describe el recorrido. Puede revelar por dónde pasó la persona, a qué hora y, si el archivo original traía esos datos, el nombre de quien lo grabó. Por eso se exige la aceptación vigente, `autoriza_guardar`, y se guarda una copia sin autor, nombre ni descripción. Un coordinador puede ver que la traza existe, descargarla y verla en el mapa del reporte. El archivo no se publica en una URL abierta. La traza pertenece al usuario OSM que la subió.
+
+## Reporte del mapatón
+
+El reporte muestra ubicaciones de fotos, audios y trazas. Por eso solo lo ve un coordinador con la misma sesión de `/coordinacion`. El navegador del coordinador pide teselas a `tile.openstreetmap.org`; el servidor no envía a OSM las fotos, los audios ni las trazas. El área mostrada es aproximada.
 
 ## Puntos que siguen POR_DECIDIR
 
@@ -132,3 +140,4 @@ La traza describe el recorrido. Puede revelar por dónde pasó la persona, a qu�
 - Registro de la aplicación OAuth de coordinación, URL pública y URI de retorno.
 - Destino del respaldo y dónde se custodia `RESPALDO_CLAVE`. El cifrado del respaldo usa age.
 - Tiempo de conservación de la bitácora de auditoría.
+- Tiempo de conservación del resumen de changesets del reporte.

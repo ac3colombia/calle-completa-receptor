@@ -16,6 +16,8 @@ from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
 from receptor.limites import LimiteIP
 from receptor.portada import router as portada_router
+from receptor.reporte import CSP_REPORTE
+from receptor.reporte import router as reporte_router
 from receptor.trazas import router as trazas_router
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -51,13 +53,16 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(fotos_router)
     app.include_router(audios_router)
     app.include_router(trazas_router)
+    app.include_router(reporte_router)
     app.include_router(coordinacion_router)
 
     @app.middleware("http")
     async def csp_coordinacion(request, call_next):
         respuesta = await call_next(request)
         ruta = request.url.path
-        if ruta.startswith("/coordinacion"):
+        if ruta.startswith("/coordinacion/reporte"):
+            respuesta.headers["Content-Security-Policy"] = CSP_REPORTE
+        elif ruta.startswith("/coordinacion"):
             respuesta.headers["Content-Security-Policy"] = "default-src 'self'"
         if ruta == "/" or ruta == "/portada.css":
             # Keep the coordination CSP, and add the extra public-page headers.

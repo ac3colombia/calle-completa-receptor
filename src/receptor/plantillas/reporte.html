@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Reporte del mapatón</title>
+  <link rel="stylesheet" href="/coordinacion/reporte.css">
+</head>
+<body>
+  <h1>Reporte del mapatón</h1>
+  <p>Id OSM del coordinador: {{ osm_id }}</p>
+  <p><a href="/coordinacion">Volver a coordinación</a></p>
+  <form method="get" action="/coordinacion/reporte">
+    <label>Desde <input type="date" name="fecha_desde" value="{{ fecha_desde }}" required></label>
+    <label>Hasta <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" required></label>
+    <button type="submit">Ver recorte</button>
+  </form>
+  {% if aviso_rango %}
+  <p class="aviso">{{ aviso_rango }}</p>
+  {% endif %}
+  {% if changesets %}
+  <h2>Conteos del recorte</h2>
+  <ul>
+    <li>Fotos: {{ conteos.fotos }}</li>
+    <li>Audios: {{ conteos.audios }}</li>
+    <li>Trazas: {{ conteos.trazas }}</li>
+    <li>Usuarios OSM: {{ conteos.usuarios }}</li>
+  </ul>
+  <h2>Área mapeada aproximada</h2>
+  {% if area_km2 is not none %}
+  <p>El área es aproximada: es el rectángulo que cubre las trazas, las fotos y los audios de este recorte, no una medición del terreno recorrido.</p>
+  <p>Rectángulo: {{ bbox.lat_min }}, {{ bbox.lon_min }} – {{ bbox.lat_max }}, {{ bbox.lon_max }}</p>
+  <p>Área aproximada: {{ area_km2 }} km²</p>
+  {% else %}
+  <p>No hay trazas, fotos ni audios en este recorte, así que no hay área aproximada.</p>
+  {% endif %}
+  <h2>Mapa</h2>
+  <p>El mapa de fondo usa teselas de OpenStreetMap. Las líneas de las trazas se simplifican para dibujarlas; el GPX completo se descarga desde coordinación.</p>
+  <div class="controles">
+    <label><input type="checkbox" id="capa-trazas" checked> Trazas</label>
+    <label><input type="checkbox" id="capa-fotos" checked> Fotos</label>
+    <label><input type="checkbox" id="capa-audios" checked> Audios</label>
+  </div>
+  <div id="mapa" role="img" aria-label="Mapa del mapatón"></div>
+  <p class="atribucion">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
+  <h2>Changesets de Calle Completa</h2>
+  <p>Un changeset cuenta si <code>created_by</code> empieza por CalleCompleta o si <code>hashtags</code> contiene CalleCompleta. La descarga es de solo lectura. El servidor no escribe en OpenStreetMap.</p>
+  {% if changesets.aviso %}
+  <p class="aviso">{{ changesets.aviso }}</p>
+  {% endif %}
+  {% if changesets.actualizado_en %}
+  <p>Resumen actualizado: {{ changesets.actualizado_en }}{% if changesets.desde_cache %} (copia guardada){% endif %}</p>
+  {% endif %}
+  <ul>
+    <li>Changesets: {{ changesets.resumen.changesets }}</li>
+    <li>Cambios: {{ changesets.resumen.changes_count }}</li>
+    <li>Creados: {{ changesets.resumen.created_count }}</li>
+    <li>Modificados: {{ changesets.resumen.modified_count }}</li>
+    <li>Borrados: {{ changesets.resumen.deleted_count }}</li>
+  </ul>
+  {% if changesets.resumen.por_tipo_pregunta %}
+  <h3>Por tipo de pregunta</h3>
+  <ul>
+    {% for tipo, cantidad in changesets.resumen.por_tipo_pregunta.items() %}
+    <li>{{ tipo }}: {{ cantidad }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if changesets.resumen.descargas_ok or changesets.resumen.descargas_fallidas %}
+  <p>Contenido descargado: {{ changesets.resumen.descargas_ok }}. Descargas no disponibles: {{ changesets.resumen.descargas_fallidas }}.</p>
+  <ul>
+    <li>Nodos creados: {{ changesets.resumen.elementos.nodos_creados }}</li>
+    <li>Vías creadas: {{ changesets.resumen.elementos.vias_creadas }}</li>
+    <li>Relaciones creadas: {{ changesets.resumen.elementos.relaciones_creadas }}</li>
+    <li>Nodos modificados: {{ changesets.resumen.elementos.nodos_modificados }}</li>
+    <li>Vías modificadas: {{ changesets.resumen.elementos.vias_modificadas }}</li>
+    <li>Relaciones modificadas: {{ changesets.resumen.elementos.relaciones_modificadas }}</li>
+    <li>Nodos borrados: {{ changesets.resumen.elementos.nodos_borrados }}</li>
+    <li>Vías borradas: {{ changesets.resumen.elementos.vias_borradas }}</li>
+    <li>Relaciones borradas: {{ changesets.resumen.elementos.relaciones_borradas }}</li>
+  </ul>
+  {% endif %}
+  {% if changesets.resumen.truncado %}
+  <p class="aviso">La consulta de changesets se cortó al llegar al tope de páginas. El resumen puede estar incompleto.</p>
+  {% endif %}
+  <script type="application/json" id="capas-mapa">{{ capas | tojson }}</script>
+  <script src="/coordinacion/reporte.js"></script>
+  {% endif %}
+  <form method="post" action="/coordinacion/salir">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Salir</button>
+  </form>
+</body>
+</html>

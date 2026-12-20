@@ -44,6 +44,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.sesiones_coord = {}
     app.state.oauth_estados = {}
     app.state.db_lock = asyncio.Lock()
+    # Tests inject a fake uploader. Production builds the HTTP client on demand.
+    app.state.subidor_mapillary = None
 
     @app.get("/salud")
     def salud() -> dict:

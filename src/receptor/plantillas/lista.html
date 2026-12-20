@@ -40,6 +40,19 @@
       </div>
     </form>
     <p><a class="boton" href="/coordinacion/josm.zip?{{ consulta }}">Descargar ZIP para JOSM</a></p>
+    <section class="tarjeta">
+      <h2>Mapillary</h2>
+      {% if mapillary_activa %}
+      <p>La subida a Mapillary está activa. Solo entran las fotos que un coordinador ya revisó: difuminado aceptado y «Terminé de usar». El lote sale el domingo siguiente a esa revisión, hora de Bogotá. Este botón sube ahora el lote revisado, sin esperar al domingo.</p>
+      <p>Fotos revisadas sin publicar: {{ mapillary.revisadas }}. Listas para el domingo o posteriores: {{ mapillary.listas }}. En espera del domingo: {{ mapillary.espera_domingo }}.</p>
+      <form method="post" action="/coordinacion/mapillary">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Subir lote revisado a Mapillary</button>
+      </form>
+      {% else %}
+      <p>La subida a Mapillary está apagada. Sigue apagada hasta que el servidor tenga las variables de la cuenta. Las fotos no se envían.</p>
+      {% endif %}
+    </section>
     <form method="post" action="/coordinacion/procesar-seleccion">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <h2>Fotos</h2>

@@ -71,6 +71,16 @@ def test_plazos_de_procesado_por_defecto(monkeypatch, tmp_path):
     assert config.dias_supresion == 30
 
 
+def test_mapillary_apagada_por_defecto(monkeypatch, tmp_path):
+    _entorno_minimo(monkeypatch, tmp_path)
+    monkeypatch.delenv("MAPILLARY_USUARIO", raising=False)
+    monkeypatch.delenv("MAPILLARY_TOKEN", raising=False)
+    config = cargar_config()
+    assert config.mapillary_usuario == ""
+    assert config.mapillary_token == ""
+    assert config.mapillary_activa is False
+
+
 def test_variables_de_retencion_antiguas_se_ignoran_con_aviso(monkeypatch, tmp_path, caplog):
     _entorno_minimo(monkeypatch, tmp_path)
     monkeypatch.setenv("RETENCION_FOTOS_DIAS", "365")

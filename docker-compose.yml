@@ -16,5 +16,13 @@ services:
     command: ["python", "-m", "receptor.retencion", "--bucle"]
     restart: unless-stopped
 
+  mapillary:
+    build: .
+    env_file: .env
+    volumes:
+      - datos:/datos
+    command: ["python", "-m", "receptor.mapillary", "--bucle"]
+    restart: unless-stopped
+
 volumes:
   datos:

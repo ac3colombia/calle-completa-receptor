@@ -1,6 +1,6 @@
 # calle-completa-receptor
 
-Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, marcar como procesado y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento, y la traza GPX permanente que Calle Completa sube al terminar un mapatón. No escribe en OpenStreetMap.
+Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, marcar como procesado y exportar un ZIP para JOSM. Si la subida a Mapillary está configurada, el servidor envía en lote las fotos ya revisadas a la cuenta `ac3colombia`. También recibe notas de voz, con su propio consentimiento, y la traza GPX permanente que Calle Completa sube al terminar un mapatón. No escribe en OpenStreetMap.
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
@@ -39,7 +39,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Hay dos servicios que comparten el volumen `datos`: `web` y `retencion`. Un fallo del trabajo diario no tumba la API.
+Hay tres servicios que comparten el volumen `datos`: `web`, `retencion` y `mapillary`. Un fallo del trabajo diario o del lote de Mapillary no tumba la API. El servicio `mapillary` no sube nada mientras falten las variables de la cuenta.
 
 El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina local. El acceso público es únicamente a través del túnel. No publique `8000` en todas las interfaces.
 
@@ -81,6 +81,9 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `RESPALDO_CLAVE` | Identidad age (`AGE-SECRET-KEY-...`) o destinatario `age1...`. Nunca se registra. |
 | `TEXTO_ACEPTACION_VERSION` | Versión vigente del texto. El texto legal sigue POR_DECIDIR. |
 | `MODELOS_DIR` | Directorio de modelos ya verificados. |
+| `MAPILLARY_USUARIO` | Cuenta de Mapillary. Vacío por defecto. Con el token, enciende la subida. La cuenta prevista es `ac3colombia`. |
+| `MAPILLARY_TOKEN` | Token de acceso de usuario de Mapillary. Vacío por defecto. Solo en el entorno del servidor. Nunca se registra. Sin este valor y sin `MAPILLARY_USUARIO`, la subida permanece apagada. |
+| `MAPILLARY_ORGANIZACION` | Id opcional de organización. Vacío: la subida va a la cuenta de usuario. |
 
 ## API
 
@@ -108,7 +111,7 @@ Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no 
 
 ## Coordinación
 
-`/coordinacion/ayuda` explica en español la pantalla de coordinación: el id OSM de la sesión, los filtros de fecha, latitud, longitud y estado, las fotos, los audios, las trazas, el estado procesado, la revisión del difuminado, el ZIP para JOSM y el reporte. No pide sesión. Las páginas de coordinación muestran un enlace visible a esa ayuda.
+`/coordinacion/ayuda` explica en español la pantalla de coordinación: el id OSM de la sesión, los filtros de fecha, latitud, longitud y estado, las fotos, los audios, las trazas, el estado procesado, la revisión del difuminado, el ZIP para JOSM, el lote de Mapillary y el reporte. No pide sesión. Las páginas de coordinación muestran un enlace visible a esa ayuda.
 
 `/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
@@ -118,7 +121,13 @@ Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que 
 
 Un changeset cuenta como Calle Completa si `created_by` empieza por `CalleCompleta` o si `hashtags` contiene `CalleCompleta`. El servidor descarga esos changesets públicos con GET. No crea changesets, no los cierra y no escribe en OpenStreetMap. El resumen se guarda 15 minutos para no repetir la consulta en cada visita. Si OSM no responde, la página muestra el último resumen guardado y dice que la descarga no se pudo actualizar.
 
-La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, ver que una traza existe y descargarla, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario. `publicada_en` solo se registra; este servidor no publica nada.
+La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, ver que una traza existe y descargarla, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario.
+
+Una foto cuenta como revisada cuando el coordinador aceptó el difuminado (`difuminado_ok = 1`) y la marcó con «Terminé de usar» (`motivo_procesado = uso_terminado`), y el archivo sigue en disco. Las pendientes, las de difuminado deficiente y las de solicitud del titular no se suben. `publicada_en` se escribe solo después de una subida correcta a Mapillary. Si la subida falla, la foto sigue sin publicar y se puede reintentar.
+
+La subida es un lote, no una foto suelta. El horario por defecto es el domingo siguiente a la revisión, en America/Bogota. Si la revisión fue un domingo, espera al domingo siguiente. El servicio `mapillary` de Compose revisa cada hora. Si el domingo se pierde, la siguiente pasada sube lo que ya venció. El botón «Subir lote revisado a Mapillary» sube ahora el lote revisado, sin esperar al domingo. La subida permanece apagada mientras `MAPILLARY_USUARIO` o `MAPILLARY_TOKEN` estén vacíos.
+
+El cargador oficial de línea de comandos de Mapillary no se usa en este servidor: guarda el token en un archivo de configuración y aplica recortes propios que no dejan un resultado por foto. El servidor usa la API de subida documentada: arma un ZIP de cada secuencia, lo envía a `https://rupload.facebook.com/mapillary_public_uploads` y cierra con `POST https://graph.mapillary.com/finish_upload`. La copia que se sube lleva GPS y hora de captura. El JPEG guardado sigue sin EXIF de posición. El correo de contacto de la cuenta es `contacto@ac3.org.co`. Ese dato no es una variable del servidor.
 
 El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no crea esa aplicación.
 
@@ -168,7 +177,7 @@ La clave de respaldo no va en el repositorio.
 
 ## Pruebas
 
-Las pruebas usan una API falsa de OSM. No usan tokens reales ni llaman a la API real de OpenStreetMap, tampoco para changesets. Antes de correrlas, descargue los modelos:
+Las pruebas usan una API falsa de OSM y un subidor falso de Mapillary. No usan tokens reales, no inician sesión en Mapillary y no llaman a la API real de OpenStreetMap, tampoco para changesets. Antes de correrlas, descargue los modelos:
 
 ```bash
 python scripts/descargar_modelos.py --destino modelos

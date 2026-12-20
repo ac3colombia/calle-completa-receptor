@@ -12,3 +12,4 @@ modelos/faster-whisper-tiny/
 *.age
 .coverage
 htmlcov/
+pruebas_difuminado/

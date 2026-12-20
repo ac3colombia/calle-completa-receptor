@@ -23,6 +23,7 @@ from receptor.portada import router as portada_router
 from receptor.reporte import CSP_REPORTE
 from receptor.reporte import router as reporte_router
 from receptor.trazas import router as trazas_router
+from receptor.versiones_bloqueadas import router as versiones_bloqueadas_router
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("receptor")
@@ -55,6 +56,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         }
 
     app.include_router(portada_router)
+    app.include_router(versiones_bloqueadas_router)
     app.include_router(marca_router)
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)

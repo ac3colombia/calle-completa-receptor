@@ -93,10 +93,15 @@ def test_reporte_muestra_mapa_conteos_area_y_changesets(cliente):
     assert login.status_code == 302
     lista = cliente.get("/coordinacion")
     assert "/coordinacion/reporte" in lista.text
+    assert "/coordinacion/ayuda" in lista.text
 
     vacio = cliente.get("/coordinacion/reporte")
     assert vacio.status_code == 200
     assert "Reporte del mapatón" in vacio.text
+    assert "Ver período" in vacio.text
+    assert "Ver recorte" not in vacio.text
+    assert 'href="/marca.css"' in vacio.text
+    assert 'href="/coordinacion/ayuda"' in vacio.text
     assert cliente.entorno["estado"].llamadas_changesets == 0
 
     pagina = cliente.get("/coordinacion/reporte?fecha_desde=2026-12-18&fecha_hasta=2026-12-18")
@@ -105,6 +110,9 @@ def test_reporte_muestra_mapa_conteos_area_y_changesets(cliente):
     assert "Fotos: 1" in texto
     assert "Audios: 1" in texto
     assert "Trazas: 1" in texto
+    assert "Conteos del período" in texto
+    assert "este período" in texto
+    assert "recorte" not in texto
     assert "aproximada" in texto
     assert "OpenStreetMap" in texto
     assert "contributors" in texto
@@ -183,7 +191,12 @@ def test_reporte_recorte_vacio_no_cuenta_changesets_de_otro_dia(cliente):
     assert pagina.status_code == 200
     assert "Trazas: 0" in pagina.text
     assert "Changesets: 0" in pagina.text
+    assert "este período" in pagina.text
     assert "no hay área aproximada" in pagina.text
+    tope = cliente.get("/coordinacion/reporte?fecha_desde=2026-01-01&fecha_hasta=2026-03-01")
+    assert tope.status_code == 200
+    assert "El período del mapatón admite como máximo 31 días." in tope.text
+    assert "recorte" not in tope.text
 
 
 def test_changeset_hashtags_sin_created_by_cuenta(cliente):

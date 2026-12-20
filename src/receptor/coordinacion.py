@@ -249,6 +249,18 @@ def jpeg_para_josm(ruta: str, lat: float, lon: float, direccion: float | None) -
     return salida.getvalue()
 
 
+@router.get("/coordinacion/ayuda")
+def pagina_ayuda(request: Request):
+    # Help has no stored personal data. A coordinator session is optional.
+    sesion = sesion_actual(request)
+    osm_id = None
+    if sesion is not None and autorizado_para_coordinar(
+        request.app.state.config, sesion["osm_id"]
+    ):
+        osm_id = int(sesion["osm_id"])
+    return _pagina(request, "ayuda.html", {"osm_id": osm_id})
+
+
 @router.get("/coordinacion")
 def pagina_coordinacion(request: Request):
     sesion = sesion_actual(request)

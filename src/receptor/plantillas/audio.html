@@ -2,41 +2,57 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Audio {{ audio.id }}</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
 </head>
 <body>
-  <p>Id OSM del coordinador: {{ osm_id }}</p>
-  <p>Audio {{ audio.id }} · id OSM {{ audio.osm_id }}</p>
-  <p>Fecha: {{ audio.fecha }}</p>
-  <p>Posición: {{ audio.lat }}, {{ audio.lon }}</p>
-  <p>Objeto: {{ audio.tipo_objeto or "sin dato" }} {{ audio.id_objeto or "" }}</p>
-  <p>Formato: {{ audio.formato }}</p>
-  <p>Duración: {{ audio.duracion_segundos }} s</p>
-  <p>Estado: {{ audio.estado }}</p>
-  <p>Fecha de borrado: {{ audio.fecha_borrado }}</p>
-  {% if audio.motivo_procesado %}
-  <p>Motivo: {{ audio.motivo_procesado }}</p>
-  {% endif %}
-  {% if audio.tiene_archivo %}
-  <p><audio controls src="/coordinacion/audios/{{ audio.id }}/archivo"></audio></p>
-  {% endif %}
-  {% if audio.texto %}
-  <p>Texto: {{ audio.texto }}</p>
-  {% else %}
-  <p>Texto: sin transcripción</p>
-  {% endif %}
-  {% if audio.estado == "pendiente" %}
-  <form method="post" action="/coordinacion/audios/{{ audio.id }}/procesar">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit">Terminé de usar</button>
-  </form>
-  {% endif %}
-  {% if audio.puede_deshacer %}
-  <form method="post" action="/coordinacion/audios/{{ audio.id }}/deshacer">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit">Deshacer</button>
-  </form>
-  {% endif %}
-  <p><a href="/coordinacion">Volver</a></p>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/coordinacion">Coordinación</a>
+      <a href="/coordinacion/reporte">Reporte del mapatón</a>
+      <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
+    </nav>
+  </header>
+  <main class="pagina">
+    <h1>Audio {{ audio.id }}</h1>
+    <p>Id OSM del coordinador: {{ osm_id }}</p>
+    <p>Audio {{ audio.id }} · id OSM {{ audio.osm_id }}</p>
+    <p>Fecha: {{ audio.fecha }}</p>
+    <p>Posición: {{ audio.lat }}, {{ audio.lon }}</p>
+    <p>Objeto: {{ audio.tipo_objeto or "sin dato" }} {{ audio.id_objeto or "" }}</p>
+    <p>Formato: {{ audio.formato }}</p>
+    <p>Duración: {{ audio.duracion_segundos }} s</p>
+    <p>Estado: {{ audio.estado }}</p>
+    <p>Fecha de borrado: {{ audio.fecha_borrado }}</p>
+    {% if audio.motivo_procesado %}
+    <p>Motivo: {{ audio.motivo_procesado }}</p>
+    {% endif %}
+    {% if audio.tiene_archivo %}
+    <p><audio controls src="/coordinacion/audios/{{ audio.id }}/archivo"></audio></p>
+    {% endif %}
+    {% if audio.texto %}
+    <p>Texto: {{ audio.texto }}</p>
+    {% else %}
+    <p>Texto: sin transcripción</p>
+    {% endif %}
+    {% if audio.estado == "pendiente" %}
+    <form method="post" action="/coordinacion/audios/{{ audio.id }}/procesar">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Terminé de usar</button>
+    </form>
+    {% endif %}
+    {% if audio.puede_deshacer %}
+    <form method="post" action="/coordinacion/audios/{{ audio.id }}/deshacer">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Deshacer</button>
+    </form>
+    {% endif %}
+    <p><a href="/coordinacion">Volver</a></p>
+  </main>
 </body>
 </html>

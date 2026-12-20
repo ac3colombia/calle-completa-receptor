@@ -1,0 +1,334 @@
+/* AC3 brand styles. Fonts and logos are served from this same origin. */
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fuentes/Poppins-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fuentes/Poppins-Medium.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fuentes/Poppins-SemiBold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: Poppins;
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fuentes/Poppins-Bold.ttf") format("truetype");
+}
+
+:root {
+  --azul: #001487;
+  --coral: #FF6B5D;
+  --noche: #000B45;
+  --niebla: #EEF1FA;
+  --gris: #636B8F;
+  --blanco: #FFFFFF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: Poppins, Arial, Helvetica, sans-serif;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--noche);
+  background: var(--blanco);
+}
+
+body {
+  margin: 0;
+  background: var(--blanco);
+  color: var(--noche);
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--blanco);
+  border-bottom: 3px solid var(--coral);
+}
+
+.barra .logo img {
+  display: block;
+  width: 140px;
+  height: auto;
+}
+
+.barra nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+}
+
+.pagina {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.pagina.ancha {
+  max-width: 72rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--azul);
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--azul);
+  margin: 1.6rem 0 0.6rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--azul);
+  margin: 1.2rem 0 0.5rem;
+}
+
+p, li, label, td, th, legend {
+  font-size: 1rem;
+}
+
+p {
+  margin: 0.65rem 0;
+}
+
+a {
+  color: var(--azul);
+}
+
+a:hover,
+a:focus {
+  color: var(--noche);
+}
+
+.ayuda-enlace {
+  display: inline-block;
+  padding: 0.4rem 0.85rem;
+  border: 2px solid var(--azul);
+  border-radius: 999px;
+  color: var(--azul);
+  font-weight: 500;
+  text-decoration: none;
+  background: var(--niebla);
+}
+
+.ayuda-enlace:hover,
+.ayuda-enlace:focus {
+  color: var(--noche);
+  border-color: var(--noche);
+}
+
+form {
+  margin: 1rem 0;
+}
+
+.filtros,
+.tarjeta {
+  background: var(--niebla);
+  padding: 1rem;
+  border-radius: 12px;
+}
+
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.filtros .acciones {
+  grid-column: 1 / -1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--noche);
+}
+
+.filtros label.check,
+fieldset label,
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+fieldset {
+  border: 1px solid var(--gris);
+  border-radius: 8px;
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--niebla);
+}
+
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+
+input,
+select {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--gris);
+  border-radius: 8px;
+  background: var(--blanco);
+  color: var(--noche);
+  max-width: 100%;
+}
+
+button,
+.boton {
+  display: inline-block;
+  margin: 0.35rem 0.35rem 0.35rem 0;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--coral);
+  color: var(--noche);
+  font-weight: 600;
+  font-size: 1.05rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+button:focus,
+.boton:hover,
+.boton:focus {
+  background: var(--azul);
+  color: var(--blanco);
+}
+
+.secundario {
+  background: var(--azul);
+  color: var(--blanco);
+}
+
+.secundario:hover,
+.secundario:focus {
+  background: var(--noche);
+  color: var(--blanco);
+}
+
+.tabla-envoltorio {
+  overflow-x: auto;
+  margin: 0.5rem 0 1rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--blanco);
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.55rem 0.5rem;
+  border-bottom: 1px solid var(--niebla);
+  vertical-align: top;
+}
+
+th {
+  color: var(--azul);
+  font-weight: 600;
+  background: var(--niebla);
+}
+
+.aviso {
+  border: 1px solid var(--azul);
+  background: var(--niebla);
+  color: var(--noche);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+}
+
+.nota {
+  color: var(--gris);
+  font-size: 0.95rem;
+}
+
+.ayuda-indice {
+  background: var(--niebla);
+  padding: 0.85rem 1.1rem;
+  border-radius: 12px;
+}
+
+.ayuda-indice ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+img.foto {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+footer {
+  margin-top: 2rem;
+  font-size: 0.95rem;
+  color: var(--gris);
+}
+
+.pie-marca {
+  margin-top: 2rem;
+  padding: 1rem 1.25rem;
+  background: var(--azul);
+  color: var(--blanco);
+}
+
+.pie-marca a {
+  color: var(--blanco);
+}
+
+@media (max-width: 640px) {
+  .barra {
+    padding: 0.75rem 1rem;
+  }
+
+  .barra .logo img {
+    width: 118px;
+  }
+
+  h1 {
+    font-size: 1.45rem;
+  }
+
+  .pagina {
+    padding: 1.1rem 0.85rem 2.5rem;
+  }
+}

@@ -96,7 +96,7 @@ Cuánto tiempo se conserva la bitácora de auditoría sigue sin fijarse en este 
 
 - La persona autenticada puede ver su propia aceptación y pedir el borrado de sus datos.
 - Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, ver el reporte del mapatón y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
-- `GET /` y `GET /salud` son públicos y no muestran datos personales. El reporte del mapatón no es público.
+- `GET /`, `GET /salud` y `GET /banned_versions.txt` son públicos y no muestran datos personales. El reporte del mapatón no es público.
 
 La lista inicial de coordinadores no se publica en este aviso. Abrir la coordinación a cualquier usuario OSM autenticado exige poner `COORDINACION_ABIERTA=true` en el entorno; el valor por defecto deja el acceso cerrado.
 

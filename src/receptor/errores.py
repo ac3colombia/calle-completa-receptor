@@ -31,7 +31,7 @@ _TITULOS = {
 
 def quiere_html(request: Request) -> bool:
     ruta = request.url.path
-    if ruta.startswith("/v1") or ruta in {"/salud", "/robots.txt"}:
+    if ruta.startswith("/v1") or ruta in {"/salud", "/robots.txt", "/banned_versions.txt"}:
         return False
     accept = request.headers.get("accept", "")
     return "text/html" in accept

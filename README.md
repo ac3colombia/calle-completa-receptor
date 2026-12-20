@@ -1,10 +1,10 @@
 # calle-completa-receptor
 
-Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, marcar como procesado y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento. No escribe en OpenStreetMap.
+Servicio web para la app Calle Completa. Recibe fotos de campo, las deja un momento en cuarentena, quita metadatos, difumina caras y placas, guarda solo la versión difuminada y permite a coordinadores revisar, marcar como procesado y exportar un ZIP para JOSM. También recibe notas de voz, con su propio consentimiento, y la traza GPX permanente que Calle Completa sube al terminar un mapatón. No escribe en OpenStreetMap.
 
 Licencia del código: GPL-3.0. Véase `LICENSE`.
 
-Este repositorio no incluye un servidor de mapatones. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
+Este repositorio recibe la traza GPX del mapatón, pero no incluye el mapa ni el reporte del mapatón. Los bocetos con IA se tratarán más adelante igual que las demás imágenes de IA, siempre etiquetados «aproximado, no calcar». El análisis de fotos ya difuminadas y los informes de error siguen sin implementarse.
 
 ## Instalación local
 
@@ -54,11 +54,14 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAX_AUDIO_SEGUNDOS` | Tope de duración real, medida al decodificar. Por defecto 60. |
 | `MAX_AUDIOS_DIA` | Tope de audios aceptados por usuario y por día. Por defecto 1000. El día se corta en America/Bogota. |
 | `AUDIO_MODO` | `guardar` (valor por defecto), `solo_texto` o `POR_DECIDIR`. `guardar` conserva el audio ya sin metadatos y también guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. `solo_texto` transcribe en el servidor, guarda el texto y borra el audio en la misma operación. Si la transcripción falla en `solo_texto`, no queda ni audio ni fila. `POR_DECIDIR` sigue siendo una opción explícita: el servicio rechaza las subidas de audio. |
-| `MAX_GB` | Tope de disco de la base, de las fotos difuminadas y de los audios guardados. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
+| `MAX_TRAZA_KB` | Tope del archivo GPX. Provisional 2048. POR_DECIDIR. |
+| `MAX_TRAZA_PUNTOS` | Tope de puntos de pista o de ruta en una traza. Provisional 50000. POR_DECIDIR. |
+| `MAX_TRAZAS_DIA` | Tope de trazas aceptadas por usuario y por día. Provisional 20. El día se corta en America/Bogota. POR_DECIDIR. |
+| `MAX_GB` | Tope de disco de la base, de las fotos difuminadas, de los audios guardados y de las trazas. Por defecto 20. Si se supera, la subida se rechaza y no se borra nada antiguo. |
 | `USUARIOS_PERMITIDOS` | Ids OSM separados por coma. Si está vacía y `MODO_ABIERTO` no es verdadero, el servicio no arranca. |
 | `MODO_ABIERTO` | Por defecto `false`. Con `true` y la lista vacía, cualquier usuario OSM autenticado puede usar la API. |
 | `DIAS_TRAS_PROCESADO` | Días hasta borrar un ítem marcado como procesado. Provisional 30. POR_DECIDIR. |
-| `RETENCION_MAXIMA_DIAS` | Días hasta borrar fotos y audios que nadie procesó. Hoy 180: las fotos que no se usan se borran de este servidor a los 180 días. Sustituye a `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS`. Si esas variables siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log. |
+| `RETENCION_MAXIMA_DIAS` | Días hasta borrar fotos, audios y trazas que nadie procesó. Hoy 180: las fotos que no se usan se borran de este servidor a los 180 días. Sustituye a `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS`. Si esas variables siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log. |
 | `SUPRESION_MODO` | `inmediata` (valor por defecto) borra al momento los datos de quien pide `DELETE /v1/mis-datos`. `procesado` los marca con motivo `solicitud_titular` y los borra después de `DIAS_SUPRESION`. |
 | `DIAS_SUPRESION` | Días hasta borrar una solicitud del titular en modo `procesado`. Provisional 30. Es distinto de `DIAS_TRAS_PROCESADO`. |
 | `LIMITE_IP_POR_MINUTO` | Límite por IP en `/v1` y en el acceso de coordinación. Provisional 60 por minuto. POR_DECIDIR. |
@@ -68,7 +71,8 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `OSM_OAUTH_CLIENT_ID` | App OAuth de coordinación. Vacío en el ejemplo. |
 | `OSM_OAUTH_CLIENT_SECRET` | Secreto de esa app. Solo en el entorno. |
 | `OSM_OAUTH_REDIRECT_URI` | URL de retorno. |
-| `COORDINADORES` | Ids OSM autorizados a `/coordinacion`. |
+| `COORDINADORES` | Ids OSM autorizados a `/coordinacion` cuando `COORDINACION_ABIERTA` es `false`. Una lista vacía no abre la coordinación. |
+| `COORDINACION_ABIERTA` | Por defecto `false`. Con `true`, cualquier usuario OSM autenticado con OAuth y `read_prefs` puede entrar a `/coordinacion`, aunque su id no esté en `COORDINADORES`. Producción permanece cerrada hasta que el entorno en vivo lo habilite. |
 | `SESION_COORD_SECRETO` | Firma de la cookie de sesión. |
 | `COOKIE_COORD_SEGURA` | Por defecto `true`. La cookie de coordinación lleva `Secure` y caduca a las 8 horas. En pruebas locales por HTTP puede ponerse `false`. |
 | `RESPALDO_CONSERVAR` | Cuántas copias cifradas se conservan. Por defecto 7. Al respaldar se borran las más viejas. Un dato borrado sigue en las copias hasta esa rotación. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. |
@@ -88,23 +92,27 @@ Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`. La app envía el to
 - `GET /v1/aceptaciones/mia` devuelve la aceptación más reciente, incluido `autoriza_audio`.
 - `POST /v1/fotos` recibe JPEG y metadatos en `multipart/form-data`. Exige aceptación vigente y no revocada, y `autoriza_guardar` verdadero. El original solo existe en cuarentena. Si el difuminado falla, se borra todo lo de esa subida.
 - `POST /v1/audios` recibe el archivo y metadatos en `multipart/form-data`. Con el valor por defecto `AUDIO_MODO=guardar` conserva el audio y guarda la transcripción; si la transcripción falla, conserva el audio con texto vacío. Exige aceptación vigente, no revocada y con `autoriza_audio` verdadero; si falta, 403. También exige `autoriza_guardar` verdadero. Solo acepta Ogg Opus o MP4 AAC, comprobado por el contenido y no por el nombre. El original solo existe en cuarentena. Se miden tamaño y duración real, se quitan metadatos del contenedor y se borra el temporal.
+- `POST /v1/trazas` recibe un archivo GPX en `multipart/form-data`. Exige aceptación vigente y no revocada, y `autoriza_guardar` verdadero. El usuario se identifica con el token OSM; la traza queda a nombre de ese usuario. Solo acepta GPX 1.0 o 1.1 con al menos un punto de pista o de ruta, comprobado por el contenido. El original solo existe en cuarentena. Se guarda una copia sin metadatos personales (autor, nombre, descripción) y se devuelve el id. No hace falta `autoriza_audio`.
 - `DELETE /v1/fotos/{id}` borra la foto del dueño. Otro usuario recibe 404.
 - `DELETE /v1/audios/{id}` borra el audio o la transcripción del dueño. Otro usuario recibe 404.
-- `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios y transcripciones al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
+- `DELETE /v1/trazas/{id}` borra la traza del dueño. Otro usuario recibe 404.
+- `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios, transcripciones y trazas al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
 
 Campos de la subida de foto: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
 
 Campos de la subida de audio: `archivo`, `lat`, `lon`, `fecha`, `autoriza_guardar`, y `tipo_objeto` e `id_objeto` opcionales (juntos si se envían).
 
-Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio inexistente o ajeno, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
+Campos de la subida de traza: `archivo` y `autoriza_guardar`. `fecha` es opcional; si falta, se toma la del primer punto con hora o la fecha de guardado.
+
+Códigos: 400 datos inválidos, 401 sin token o token rechazado, 403 usuario no permitido, sin aceptación vigente o sin `autoriza_audio`, 404 foto, audio, traza inexistente o ajena, 413 archivo demasiado grande, 429 límite por IP o tope diario, 503 `AUDIO_MODO` en `POR_DECIDIR`, 507 tope `MAX_GB`.
 
 ## Coordinación
 
-`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. Después comprueba que el id esté en `COORDINADORES`. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
+`/coordinacion` entra con OAuth 2 de OSM y el permiso `read_prefs`. El servicio no inicia ese acceso si faltan `OSM_OAUTH_CLIENT_ID` o `OSM_OAUTH_REDIRECT_URI`. Con `COORDINACION_ABIERTA=false` (valor por defecto) comprueba que el id esté en `COORDINADORES`; una lista vacía no abre la coordinación. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar aunque su id no esté en esa lista. La página muestra el id numérico OSM. La cookie guarda un identificador opaco, lleva `Secure` salvo en pruebas locales, y caduca a las 8 horas. El token de OSM no se guarda en la sesión. Si el proceso reinicia, hay que volver a entrar. Salir y las marcas de procesado son `POST` con un token anti-CSRF.
 
-Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado.
+Cada foto y cada audio está `pendiente` o `procesado`. Procesado significa que un coordinador ya lo vio o lo oyó, lo usó para terminar el mapa y ya no lo necesita. Abrir la foto o reproducir el audio no cambia el estado. Una traza también queda `pendiente` al guardarse. La lista de coordinación muestra que la traza existe y permite descargar el GPX. Esta versión no dibuja el mapa ni arma el reporte del mapatón.
 
-La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario. `publicada_en` solo se registra; este servidor no publica nada.
+La página permite filtrar por fecha, por rectángulo y por estado, ver la foto difuminada, oír el audio o leer el texto, ver que una traza existe y descargarla, y descargar un ZIP para JOSM. En la foto, el coordinador responde «¿El difuminado quedó bien?». Si responde que no, la imagen se borra al momento y la fila queda procesada con motivo `difuminado_deficiente`, sin imagen. «Terminé de usar» marca el ítem como procesado. Mientras no se haya borrado, «Deshacer» lo devuelve a pendiente, salvo si el motivo es `solicitud_titular` o `difuminado_deficiente`. La lista muestra el estado y permite marcar como procesadas las seleccionadas: audios, y fotos cuya respuesta de difuminado ya está dada. «Marcar como procesado todo lo de este usuario» usa el motivo `solicitud_titular`. El ZIP lleva las fotos difuminadas, la posición y la dirección en el EXIF de una copia, `fotos.txt` y `audios.txt`. No incluye archivos de audio, originales ni tokens. Cada acceso queda en la bitácora, sin nombre de usuario. `publicada_en` solo se registra; este servidor no publica nada.
 
 El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no crea esa aplicación.
 
@@ -134,19 +142,19 @@ Los archivos se descargan en la construcción de la imagen o con `scripts/descar
 
 ## Retención
 
-El servicio `retencion` borra cada día los ítems procesados vencidos, lo pendiente más viejo que `RETENCION_MAXIMA_DIAS` y las solicitudes vencidas. Borra el archivo, la fila y, en los audios, el texto. Si falta el archivo, borra la fila y sigue. También borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos, sin ids de usuario.
+El servicio `retencion` borra cada día los ítems procesados vencidos, lo pendiente más viejo que `RETENCION_MAXIMA_DIAS` y las solicitudes vencidas. Borra el archivo, la fila y, en los audios, el texto. Las trazas usan las mismas ventanas que las fotos y los audios. Si falta el archivo, borra la fila y sigue. También borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos, sin ids de usuario.
 
 Lo que nadie procesa se borra a los `RETENCION_MAXIMA_DIAS` días, hoy 180. Un ítem procesado se borra a los `DIAS_TRAS_PROCESADO` días de la marca, hoy 30. Una solicitud del titular en modo `procesado` se borra a los `DIAS_SUPRESION` días.
 
 ## Respaldo y restauración
 
-`scripts/respaldo.sh` copia solo las aceptaciones a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No incluye fotos, audios, transcripciones, bitácora ni cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). La rotación no cambia. Un dato ya borrado sigue en las copias hasta que esas copias rotan. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
+`scripts/respaldo.sh` copia solo las aceptaciones a `RESPALDO_DESTINO` y las cifra con `age` y `RESPALDO_CLAVE`. No incluye fotos, audios, transcripciones, trazas, bitácora ni cuarentena. No escribe la clave en la salida. Conserva solo las `RESPALDO_CONSERVAR` copias más recientes (7 si no se indica otra cifra). La rotación no cambia. Un dato ya borrado sigue en las copias hasta que esas copias rotan. El tiempo real hasta que desaparece del todo es `RESPALDO_CONSERVAR` por el intervalo entre copias. El destino del respaldo y la custodia de `RESPALDO_CLAVE` siguen POR_DECIDIR.
 
 Restauración:
 
 1. Descifrar: `age --decrypt -i identidad.txt -o respaldo.tar respaldo-….tar.age`. Si `RESPALDO_CLAVE` es la identidad `AGE-SECRET-KEY-...`, esa misma identidad descifra. Si es un destinatario `age1...`, use el archivo de identidad correspondiente, guardado fuera del repositorio.
 2. Parar `web` y `retencion`.
-3. Restaurar solo la tabla `aceptaciones` desde `receptor.sqlite` del archivo. Las fotos y los audios no están en el respaldo.
+3. Restaurar solo la tabla `aceptaciones` desde `receptor.sqlite` del archivo. Las fotos, los audios y las trazas no están en el respaldo.
 4. Arrancar de nuevo.
 5. Comprobar `GET /salud`.
 

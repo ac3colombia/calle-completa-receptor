@@ -76,6 +76,34 @@
     </table>
     <button type="submit">Marcar como procesadas</button>
   </form>
+  <h2>Trazas</h2>
+  <table>
+    <thead>
+      <tr><th>Traza</th><th>Id OSM</th><th>Fecha</th><th>Puntos</th><th>Rectángulo</th><th>Estado</th><th>Borrado</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% if trazas %}
+      {% for traza in trazas %}
+      <tr>
+        <td>{{ traza.id }}</td>
+        <td>{{ traza.osm_id }}</td>
+        <td>{{ traza.fecha }}</td>
+        <td>{{ traza.puntos }}</td>
+        <td>{{ traza.lat_min }}, {{ traza.lon_min }} – {{ traza.lat_max }}, {{ traza.lon_max }}</td>
+        <td>{{ traza.estado }}</td>
+        <td>{{ traza.fecha_borrado }}</td>
+        <td>
+          <a href="/coordinacion/trazas/{{ traza.id }}">ver</a>
+          ·
+          <a href="/coordinacion/trazas/{{ traza.id }}/archivo">descargar</a>
+        </td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td colspan="8">No hay trazas con ese filtro.</td></tr>
+    {% endif %}
+    </tbody>
+  </table>
   <form method="post" action="/coordinacion/usuarios/procesar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Id OSM del usuario <input name="osm_id" required></label>

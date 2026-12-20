@@ -16,6 +16,7 @@ from receptor.fotos import router as fotos_router
 from receptor.identidad import CacheIdentidad
 from receptor.limites import LimiteIP
 from receptor.portada import router as portada_router
+from receptor.trazas import router as trazas_router
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("receptor")
@@ -49,6 +50,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(aceptaciones_router)
     app.include_router(fotos_router)
     app.include_router(audios_router)
+    app.include_router(trazas_router)
     app.include_router(coordinacion_router)
 
     @app.middleware("http")

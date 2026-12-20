@@ -14,6 +14,7 @@ from PIL import Image
 
 from receptor.aceptaciones import aceptacion_vigente
 from receptor.audios import borrar_audios_de_usuario
+from receptor.trazas import borrar_trazas_de_usuario
 from receptor.difuminar import ErrorDifuminado, difuminar
 from receptor.identidad import Identidad
 from receptor.limites import comprobar_tope_diario, comprobar_tope_disco, identidad_api
@@ -249,15 +250,18 @@ def borrar_foto(
     return {"borrada": True, "id": foto_id}
 
 
-def _marcar_solicitud_titular(conexion, osm_id: int, cuando: str) -> tuple[int, int]:
+def _marcar_solicitud_titular(conexion, osm_id: int, cuando: str) -> tuple[int, int, int]:
     fotos = conexion.execute("SELECT id FROM fotos WHERE osm_id = ?", (osm_id,)).fetchall()
     audios = conexion.execute("SELECT id FROM audios WHERE osm_id = ?", (osm_id,)).fetchall()
+    trazas = conexion.execute("SELECT id FROM trazas WHERE osm_id = ?", (osm_id,)).fetchall()
     for fila in fotos:
         marcar(conexion, "fotos", int(fila["id"]), "solicitud_titular", None, cuando)
     for fila in audios:
         marcar(conexion, "audios", int(fila["id"]), "solicitud_titular", None, cuando)
+    for fila in trazas:
+        marcar(conexion, "trazas", int(fila["id"]), "solicitud_titular", None, cuando)
     conexion.commit()
-    return len(fotos), len(audios)
+    return len(fotos), len(audios), len(trazas)
 
 
 @router.delete("/v1/mis-datos")
@@ -269,24 +273,27 @@ def borrar_mis_datos(
     conexion = request.app.state.db
     ahora = _ahora_utc()
     if config.supresion_modo == "procesado":
-        fotos, audios = _marcar_solicitud_titular(conexion, identidad.osm_id, ahora)
+        fotos, audios, trazas = _marcar_solicitud_titular(conexion, identidad.osm_id, ahora)
         revocar_aceptaciones(conexion, identidad.osm_id)
         fecha = iso_utc(parse_utc(ahora) + timedelta(days=config.dias_supresion))
-        log.info("user_data_marked photos=%s audios=%s", fotos, audios)
+        log.info("user_data_marked photos=%s audios=%s traces=%s", fotos, audios, trazas)
         return {
             "fotos_marcadas": fotos,
             "audios_marcados": audios,
+            "trazas_marcadas": trazas,
             "aceptaciones_revocadas": True,
             "fecha_borrado": fecha,
             "modo": "procesado",
         }
     borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)
     audios_borrados = borrar_audios_de_usuario(conexion, identidad.osm_id)
+    trazas_borradas = borrar_trazas_de_usuario(conexion, identidad.osm_id)
     revocar_aceptaciones(conexion, identidad.osm_id)
-    log.info("user_data_deleted photos=%s audios=%s", borradas, audios_borrados)
+    log.info("user_data_deleted photos=%s audios=%s traces=%s", borradas, audios_borrados, trazas_borradas)
     return {
         "fotos_borradas": borradas,
         "audios_borrados": audios_borrados,
+        "trazas_borradas": trazas_borradas,
         "aceptaciones_revocadas": True,
         "fecha_borrado": ahora,
         "modo": "inmediata",

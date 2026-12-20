@@ -164,6 +164,23 @@ def comprobar_tope_diario_audios(conexion, config: Config, osm_id: int) -> None:
         )
 
 
+def trazas_hoy(conexion, osm_id: int) -> int:
+    hoy = datetime.now(BOGOTA).date()
+    filas = conexion.execute(
+        "SELECT guardado_en FROM trazas WHERE osm_id = ?",
+        (osm_id,),
+    ).fetchall()
+    return sum(1 for fila in filas if _fecha_bogota(fila["guardado_en"]) == hoy)
+
+
+def comprobar_tope_diario_trazas(conexion, config: Config, osm_id: int) -> None:
+    if trazas_hoy(conexion, osm_id) >= config.max_trazas_dia:
+        raise HTTPException(
+            status_code=429,
+            detail="Alcanzó el tope de trazas de hoy. Las trazas ya guardadas se conservan.",
+        )
+
+
 def comprobar_tope_disco(config: Config, bytes_nuevos: int) -> None:
     usado = espacio_usado_bytes(config)
     tope = int(config.max_gb * 1024 * 1024 * 1024)

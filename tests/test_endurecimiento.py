@@ -165,8 +165,10 @@ def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
     )
     foto = datos / "fotos" / "foto-respaldo.jpg"
     audio = datos / "audios" / "audio-respaldo.ogg"
+    traza = datos / "trazas" / "traza-respaldo.gpx"
     foto.write_bytes(b"foto-no-debe-entrar")
     audio.write_bytes(b"audio-no-debe-entrar")
+    traza.write_bytes(b"traza-no-debe-entrar")
     conexion.execute(
         """
         INSERT INTO fotos (
@@ -185,6 +187,16 @@ def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
                   'ogg', 1.0, '2026-12-19T12:00:00Z')
         """,
         (str(audio),),
+    )
+    conexion.execute(
+        """
+        INSERT INTO trazas (
+            osm_id, osm_usuario, ruta, puntos, lat_min, lat_max, lon_min, lon_max,
+            fecha, version_gpx, guardado_en
+        ) VALUES (101, 'usuario-uno', ?, 2, 4.6, 4.7, -74.1, -74.0,
+                  '2026-12-18', '1.1', '2026-12-19T12:00:00Z')
+        """,
+        (str(traza),),
     )
     conexion.commit()
     conexion.close()
@@ -225,11 +237,13 @@ def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
     with tarfile.open(tar_claro) as archivo:
         nombres = archivo.getnames()
         archivo.extractall(extraido, filter="data")
-    assert not any("foto" in nombre or "audio" in nombre for nombre in nombres)
+    assert not any("foto" in nombre or "audio" in nombre or "traza" in nombre for nombre in nombres)
     assert not (extraido / "fotos").exists()
     assert not (extraido / "audios").exists()
+    assert not (extraido / "trazas").exists()
     assert not list(extraido.rglob("*.jpg"))
     assert not list(extraido.rglob("*.ogg"))
+    assert not list(extraido.rglob("*.gpx"))
     copia = extraido / "receptor.sqlite"
     assert copia.is_file()
     respaldo = sqlite3.connect(copia)
@@ -237,6 +251,7 @@ def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
     assert "aceptaciones" in tablas
     assert "fotos" not in tablas
     assert "audios" not in tablas
+    assert "trazas" not in tablas
     assert "auditoria" not in tablas
     fila = respaldo.execute("SELECT osm_id, osm_usuario, autoriza_audio FROM aceptaciones").fetchone()
     respaldo.close()
@@ -244,7 +259,9 @@ def test_respaldo_incluye_solo_aceptaciones(entorno, tmp_path):
     crudo = copia.read_bytes()
     assert b"foto-respaldo.jpg" not in crudo
     assert b"audio-respaldo.ogg" not in crudo
+    assert b"traza-respaldo.gpx" not in crudo
     assert b"texto de la nota" not in crudo
     assert foto.is_file()
     assert audio.is_file()
+    assert traza.is_file()
 

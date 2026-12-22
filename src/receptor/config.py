@@ -61,6 +61,72 @@ def _lista_textos(nombre: str) -> tuple[str, ...]:
     return tuple(valores)
 
 
+_CLAVE_TIPO = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+
+
+def parsear_tipos_temporales(bruto: str) -> tuple[tuple[str, str], ...]:
+    """Parse clave:Nombre visible pairs. Keys stay lowercase and have no spaces."""
+    if not bruto.strip():
+        return ()
+    tipos = []
+    vistos = set()
+    for parte in bruto.split(","):
+        parte = parte.strip()
+        if not parte:
+            continue
+        if ":" not in parte:
+            raise RuntimeError(
+                "TEMPORALES_TIPOS debe ser una lista de pares clave:Nombre visible."
+            )
+        clave, nombre = parte.split(":", 1)
+        clave = clave.strip()
+        nombre = nombre.strip()
+        if not clave or not nombre or any(caracter not in _CLAVE_TIPO for caracter in clave):
+            raise RuntimeError(
+                "TEMPORALES_TIPOS: cada clave debe ir en minúsculas, sin espacios, "
+                "seguida de ':' y del nombre visible."
+            )
+        if clave in vistos:
+            raise RuntimeError("TEMPORALES_TIPOS no puede repetir una clave.")
+        vistos.add(clave)
+        tipos.append((clave, nombre))
+    return tuple(tipos)
+
+
+def validar_temporales(config: Config) -> None:
+    """Refuse to start when the emergency module is on and its lists cannot work."""
+    if not config.temporales_habilitado:
+        return
+    if not config.temporales_tipos:
+        raise RuntimeError(
+            "TEMPORALES_HABILITADO está activo y TEMPORALES_TIPOS está vacía. "
+            "El servicio no arranca."
+        )
+    if config.temporales_quien_envia not in {"coordinadores", "permitidos"}:
+        raise RuntimeError("TEMPORALES_QUIEN_ENVIA debe ser coordinadores o permitidos.")
+    if config.temporales_quien_envia == "permitidos" and config.modo_abierto:
+        raise RuntimeError(
+            "TEMPORALES_QUIEN_ENVIA=permitidos no puede combinarse con MODO_ABIERTO=true. "
+            "El servicio no arranca: el envío de puntos temporales no queda abierto a cualquier usuario."
+        )
+    claves = {clave for clave, _nombre in config.temporales_tipos}
+    desconocidas = sorted(config.temporales_tipos_posicion_aproximada - claves)
+    if desconocidas:
+        raise RuntimeError(
+            "TEMPORALES_TIPOS_POSICION_APROXIMADA incluye tipos que no están en TEMPORALES_TIPOS."
+        )
+    if (
+        config.temporales_dias_vigencia <= 0
+        or config.temporales_dias_tras_cierre <= 0
+        or config.max_temporales_dia <= 0
+        or config.max_temporales_publicos <= 0
+    ):
+        raise RuntimeError(
+            "TEMPORALES_DIAS_VIGENCIA, TEMPORALES_DIAS_TRAS_CIERRE, "
+            "MAX_TEMPORALES_DIA y MAX_TEMPORALES_PUBLICOS deben ser mayores que cero."
+        )
+
+
 def _avisar_retencion_antigua() -> None:
     presentes = [nombre for nombre in _RETENCION_ANTIGUA if _texto(nombre)]
     if presentes:
@@ -108,6 +174,16 @@ class Config:
     mapillary_usuario: str
     mapillary_token: str
     mapillary_organizacion: str
+    # Defaults keep existing Config(...) constructors valid when the module stays off.
+    temporales_habilitado: bool = False
+    temporales_tipos: tuple[tuple[str, str], ...] = ()
+    temporales_quien_envia: str = "coordinadores"
+    temporales_dias_vigencia: int = 14
+    temporales_dias_tras_cierre: int = 30
+    temporales_tipos_posicion_aproximada: frozenset[str] = frozenset({"refugio_temporal"})
+    temporales_publicar_fotos: bool = False
+    max_temporales_dia: int = 200
+    max_temporales_publicos: int = 2000
 
     @property
     def mapillary_activa(self) -> bool:
@@ -133,6 +209,16 @@ class Config:
     @property
     def ruta_trazas(self) -> str:
         return os.path.join(self.ruta_datos, "trazas")
+
+    @property
+    def ruta_temporales(self) -> str:
+        return os.path.join(self.ruta_datos, "temporales")
+
+    def nombre_tipo_temporal(self, clave: str) -> str:
+        for tipo, nombre in self.temporales_tipos:
+            if tipo == clave:
+                return nombre
+        return clave
 
     @property
     def user_agent(self) -> str:
@@ -170,7 +256,13 @@ def cargar_config() -> Config:
         raise RuntimeError(
             "DIAS_TRAS_PROCESADO, RETENCION_MAXIMA_DIAS y DIAS_SUPRESION deben ser mayores que cero."
         )
-    return Config(
+    temporales_habilitado = _verdadero("TEMPORALES_HABILITADO", False)
+    temporales_tipos = parsear_tipos_temporales(_texto("TEMPORALES_TIPOS"))
+    temporales_quien_envia = _texto("TEMPORALES_QUIEN_ENVIA", "coordinadores") or "coordinadores"
+    aproximados = _lista_textos("TEMPORALES_TIPOS_POSICION_APROXIMADA")
+    if not _texto("TEMPORALES_TIPOS_POSICION_APROXIMADA"):
+        aproximados = ("refugio_temporal",)
+    config = Config(
         version=version,
         max_foto_kb=_entero("MAX_FOTO_KB", 600),
         max_fotos_dia=_entero("MAX_FOTOS_DIA", 300),
@@ -207,4 +299,15 @@ def cargar_config() -> Config:
         mapillary_usuario=_texto("MAPILLARY_USUARIO"),
         mapillary_token=_texto("MAPILLARY_TOKEN"),
         mapillary_organizacion=_texto("MAPILLARY_ORGANIZACION"),
+        temporales_habilitado=temporales_habilitado,
+        temporales_tipos=temporales_tipos,
+        temporales_quien_envia=temporales_quien_envia,
+        temporales_dias_vigencia=_entero("TEMPORALES_DIAS_VIGENCIA", 14),
+        temporales_dias_tras_cierre=_entero("TEMPORALES_DIAS_TRAS_CIERRE", 30),
+        temporales_tipos_posicion_aproximada=frozenset(aproximados),
+        temporales_publicar_fotos=_verdadero("TEMPORALES_PUBLICAR_FOTOS", False),
+        max_temporales_dia=_entero("MAX_TEMPORALES_DIA", 200),
+        max_temporales_publicos=_entero("MAX_TEMPORALES_PUBLICOS", 2000),
     )
+    validar_temporales(config)
+    return config

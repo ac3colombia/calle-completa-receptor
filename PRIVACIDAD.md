@@ -45,9 +45,11 @@ Cuando se acepta una traza GPX, el servicio guarda el archivo ya sin metadatos p
 
 La traza pide la misma aceptación vigente y no revocada que las fotos, y `autoriza_guardar`. No pide `autoriza_audio`.
 
+Cuando `TEMPORALES_HABILITADO` está activo y AC3 abre una emergencia, el servicio puede recibir puntos temporales. En la base guarda el id interno, un id público aleatorio, la emergencia, el id numérico OSM de quien envió, el tipo, la latitud, la longitud, la fecha de observación, la nota si vino, la ruta de la foto difuminada si vino, cuántas regiones se difuminaron, si el coordinador aceptó el difuminado, el estado, y las fechas de verificación, caducidad y guardado. No guarda el nombre de usuario OSM. El original de la foto solo existe en cuarentena. Si el difuminado falla, no se guarda ni la foto ni el punto. No se recibe audio en este módulo.
+
 Procesado significa que un coordinador ya vio o oyó el ítem, lo usó para terminar el mapa y ya no lo necesita. Los motivos son `uso_terminado`, `solicitud_titular` y `difuminado_deficiente`.
 
-La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular`, `reporte_mapaton` y `subir_mapillary`.
+La bitácora de coordinación guarda la fecha, el id OSM del coordinador, la acción, el id afectado y los filtros usados. No guarda el nombre de usuario. Entre las acciones quedan `marcar_procesado`, `deshacer_procesado`, `difuminado_deficiente`, `solicitud_titular`, `reporte_mapaton` y `subir_mapillary`. En emergencias quedan también `abrir_emergencia`, `cerrar_emergencia`, `descargar_archivo_emergencia`, `publicar_temporal`, `verificar_temporal`, `retirar_temporal` y `editar_nota_temporal`. La corrección de una nota queda registrada sin el texto anterior.
 
 Para el reporte del mapatón el servicio guarda un resumen de changesets públicos de OpenStreetMap: identificadores, conteos y, cuando la descarga del contenido funciona, el desglose por tipo de elemento. Ese resumen no incluye el token de nadie. La descarga es de solo lectura.
 
@@ -84,7 +86,9 @@ Lo marcado como procesado se borra a los 30 días desde la marca. El servicio us
 
 Si el coordinador indica que el difuminado no quedó bien, la imagen se borra en el acto. Una foto con una cara o una placa visible no espera 30 días. La fila queda procesada, sin imagen, hasta el plazo de lo procesado.
 
-`DELETE /v1/mis-datos` depende de `SUPRESION_MODO`. Con `inmediata`, valor por defecto, borra al momento fotos, audios, transcripciones y trazas, y revoca las aceptaciones. Con `procesado`, marca todo lo de esa persona con motivo `solicitud_titular`, revoca las aceptaciones al momento y borra a los `DIAS_SUPRESION` días. Hoy ese plazo es 30, distinto de `DIAS_TRAS_PROCESADO`. En ambos modos, desde la solicitud esos ítems dejan de aparecer en la lista, la vista, el ZIP y cualquier exportación, y no se pueden deshacer. La respuesta indica la fecha exacta de borrado.
+Los puntos temporales publicados caducan a los `TEMPORALES_DIAS_VIGENCIA` días desde la última verificación, hoy 14, y dejan de verse en el mapa. Un coordinador puede volver a verificarlos. Al cerrar la emergencia, el GeoJSON público queda vacío. Los puntos y las fotos de esa emergencia se borran a los `TEMPORALES_DIAS_TRAS_CIERRE` días, hoy 30, y después se borra la fila de la emergencia. Un punto retirado se borra a los `DIAS_TRAS_PROCESADO` días. Ningún punto vive más de `RETENCION_MAXIMA_DIAS` desde que se guardó, aunque la emergencia siga abierta. El log de retención solo lleva conteos.
+
+`DELETE /v1/mis-datos` depende de `SUPRESION_MODO`. Con `inmediata`, valor por defecto, borra al momento fotos, audios, transcripciones y trazas, y revoca las aceptaciones. En ambos modos borra al momento los puntos temporales y las fotos de esa persona, publicados o no, y los saca del mapa. Con `procesado`, marca todo lo de esa persona con motivo `solicitud_titular`, revoca las aceptaciones al momento y borra a los `DIAS_SUPRESION` días. Hoy ese plazo es 30, distinto de `DIAS_TRAS_PROCESADO`. En ambos modos, desde la solicitud esos ítems dejan de aparecer en la lista, la vista, el ZIP y cualquier exportación, y no se pueden deshacer. La respuesta indica la fecha exacta de borrado.
 
 `RETENCION_FOTOS_DIAS` y `RETENCION_AUDIOS_DIAS` ya no se usan. Si siguen en el entorno, el servicio arranca, las ignora y deja un aviso en el log.
 
@@ -92,13 +96,14 @@ Los respaldos cifran solo las aceptaciones. No incluyen fotos, audios, transcrip
 
 El resumen de changesets queda en la base local y se reutiliza durante 15 minutos. Cuánto tiempo se conserva después sigue sin fijarse en este aviso.
 
-Cuánto tiempo se conserva la bitácora de auditoría sigue sin fijarse en este aviso. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores.
+Cuánto tiempo se conserva la bitácora de auditoría sigue sin fijarse en este aviso. `DELETE /v1/mis-datos` no borra esa bitácora, porque registra actos de coordinadores. Los respaldos tampoco incluyen emergencias, puntos temporales ni sus fotos.
 
 ## Quién puede verlo
 
 - La persona autenticada puede ver su propia aceptación y pedir el borrado de sus datos.
 - Un coordinador puede ver las fotos difuminadas, oír un audio guardado o leer su texto, ver que una traza existe y descargar el GPX, ver el reporte del mapatón y ver el id numérico OSM. No ve un original de foto, porque el original ya no existe. El acceso exige el ingreso con OpenStreetMap. Con `COORDINACION_ABIERTA` en `false` (valor por defecto) el id OSM también debe estar en `COORDINADORES`. Con `COORDINACION_ABIERTA=true`, cualquier usuario OSM autenticado puede entrar a coordinación aunque no esté en esa lista.
 - `GET /`, `GET /salud` y `GET /banned_versions.txt` son públicos y no muestran datos personales. El reporte del mapatón no es público.
+- Si el módulo está encendido, `GET /temporales/{clave}.geojson` es público y no pide autenticación. Solo muestra puntos publicados, vigentes, de una emergencia abierta, después de la revisión de un coordinador. Cada punto lleva id público, tipo, nombre del tipo, nota, fechas en día (`AAAA-MM-DD`) y, si `TEMPORALES_PUBLICAR_FOTOS` es verdadero, el enlace de la foto ya difuminada y aceptada. No lleva id ni nombre de usuario OSM, ni id interno, ni ruta de archivo, ni hora exacta, ni nombres, teléfonos o conteos de personas. Un `refugio_temporal` sale con la posición redondeada a 3 decimales y `posicion_aproximada: true`. Una emergencia cerrada responde un mapa vacío.
 - Cualquier persona puede pedir `GET /statistics/?user_id=` o `GET /v1/estadisticas?user_id=` y leer el resumen agregado de changesets públicos de Calle Completa de ese id OSM. Quien entra con OpenStreetMap ve su propio resumen en `/estadisticas`. `GET /v1/estadisticas/mia` exige el token OSM de quien llama.
 
 La lista inicial de coordinadores no se publica en este aviso. Abrir la coordinación a cualquier usuario OSM autenticado exige poner `COORDINACION_ABIERTA=true` en el entorno; el valor por defecto deja el acceso cerrado.

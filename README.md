@@ -85,7 +85,7 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAPILLARY_TOKEN` | Token de acceso de usuario de Mapillary. Vacío por defecto. Solo en el entorno del servidor. Nunca se registra. Sin este valor y sin `MAPILLARY_USUARIO`, la subida permanece apagada. |
 | `MAPILLARY_ORGANIZACION` | Id opcional de organización. Vacío: la subida va a la cuenta de usuario. |
 | `TEMPORALES_HABILITADO` | Por defecto `false`. Con `false`, las rutas nuevas responden 404 y no aparecen en las páginas. |
-| `TEMPORALES_TIPOS` | Pares `clave:Nombre visible` separados por coma. El valor de ejemplo es provisional hasta que Andrés lo apruebe: `escombros:Escombros,refugio_temporal:Refugio temporal,punto_acopio:Punto de acopio`. Claves en minúsculas, sin espacios. Vacía con el módulo encendido: el servicio no arranca. |
+| `TEMPORALES_TIPOS` | Pares `clave:Nombre visible` separados por coma. Valor por defecto, aprobado: `escombros:Escombros,refugio_temporal:Refugio temporal,punto_acopio:Punto de acopio,pmu:PMU,punto_agua:Punto de agua,salud_temporal:Atención de salud temporal,cierre_via:Cierre de vía`. Claves en minúsculas, sin espacios. Vacía con el módulo encendido: el servicio no arranca. |
 | `TEMPORALES_QUIEN_ENVIA` | `coordinadores` (valor por defecto) o `permitidos`. `permitidos` son los ids de `USUARIOS_PERMITIDOS`. Nunca cualquier usuario: `permitidos` con `MODO_ABIERTO=true` no arranca. |
 | `TEMPORALES_DIAS_VIGENCIA` | Días que un punto sigue público después de la última verificación. Por defecto 14. |
 | `TEMPORALES_DIAS_TRAS_CIERRE` | Días entre el cierre de la emergencia y el borrado de sus puntos y fotos. Por defecto 30. |

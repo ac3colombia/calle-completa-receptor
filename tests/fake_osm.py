@@ -91,6 +91,7 @@ class EstadoFake:
         self.metodos_changeset: list[str] = []
         self.consultas_changesets: list[dict] = []
         self.fallar_changesets = False
+        self.llamadas_inesperadas: list[str] = []
 
 
 def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
@@ -209,6 +210,11 @@ def iniciar_fake(estado: EstadoFake) -> tuple[ThreadingHTTPServer, str]:
                 self.send_header("Content-Length", str(len(OSC_CALLE)))
                 self.end_headers()
                 self.wfile.write(OSC_CALLE)
+                return
+            if urlparse(self.path).path.startswith("/api/"):
+                estado.llamadas_inesperadas.append(self.command + " " + self.path)
+                self.send_response(500)
+                self.end_headers()
                 return
             self.send_response(404)
             self.end_headers()

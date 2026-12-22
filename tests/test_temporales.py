@@ -21,6 +21,15 @@ TIPOS = (
     ("escombros", "Escombros"),
     ("refugio_temporal", "Refugio temporal"),
     ("punto_acopio", "Punto de acopio"),
+    ("pmu", "PMU"),
+    ("punto_agua", "Punto de agua"),
+    ("salud_temporal", "Atención de salud temporal"),
+    ("cierre_via", "Cierre de vía"),
+)
+TIPOS_TEXTO = (
+    "escombros:Escombros,refugio_temporal:Refugio temporal,punto_acopio:Punto de acopio,"
+    "pmu:PMU,punto_agua:Punto de agua,salud_temporal:Atención de salud temporal,"
+    "cierre_via:Cierre de vía"
 )
 HORA = "2026-11-03T18:47:29Z"
 
@@ -550,7 +559,40 @@ def test_formulario_nuevo_y_script(entorno):
         assert pagina.status_code == 200
         assert "Usar mi ubicación" in pagina.text
         assert "/coordinacion/temporales.js" in pagina.text
+        for _clave, nombre in TIPOS:
+            assert nombre in pagina.text
         script = cliente.get("/coordinacion/temporales.js")
         assert script.status_code == 200
         assert "geolocation" in script.text
         assert "default-src 'self'" in pagina.headers.get("content-security-policy", "")
+
+
+def test_tipos_por_defecto_y_pmu_publicado(entorno, monkeypatch, tmp_path):
+    from receptor.config import TEMPORALES_TIPOS_POR_DEFECTO, cargar_config
+
+    monkeypatch.setenv("VERSION", "0.1.0")
+    monkeypatch.setenv("RUTA_DATOS", str(tmp_path / "datos-defecto"))
+    monkeypatch.setenv("MODELOS_DIR", str(tmp_path / "modelos"))
+    monkeypatch.setenv("USUARIOS_PERMITIDOS", "303")
+    monkeypatch.delenv("TEMPORALES_TIPOS", raising=False)
+    config = cargar_config()
+    assert TEMPORALES_TIPOS_POR_DEFECTO == TIPOS_TEXTO
+    assert config.temporales_tipos == TIPOS
+    assert config.temporales_tipos_posicion_aproximada == frozenset({"refugio_temporal"})
+    with _cliente(entorno) as cliente:
+        csrf = _abrir(cliente, clave="sismo-pmu")
+        pagina = cliente.get("/coordinacion/temporales/nuevo")
+        assert pagina.status_code == 200
+        for clave, nombre in TIPOS:
+            assert f'value="{clave}"' in pagina.text
+            assert nombre in pagina.text
+        assert _enviar(cliente, tipo="pmu", nota="Puesto de mando").status_code == 201
+        fila = _fila(cliente.entorno["config"], "SELECT id FROM temporales ORDER BY id DESC")
+        assert _publicar(cliente, csrf, int(fila["id"]), tipo="pmu").status_code == 303
+        cuerpo = cliente.get("/temporales/sismo-pmu.geojson").json()
+        props = cuerpo["features"][0]["properties"]
+        assert props["tipo"] == "pmu"
+        assert props["nombre_tipo"] == "PMU"
+        assert "posicion_aproximada" not in props
+        coords = cuerpo["features"][0]["geometry"]["coordinates"]
+        assert coords == [-74.068765, 4.651234]

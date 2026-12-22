@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nuevo punto temporal</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/coordinacion/temporales">Puntos temporales</a>
+      <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
+    </nav>
+  </header>
+  <main class="pagina">
+    <h1>Nuevo punto temporal</h1>
+    <p>Id OSM: {{ osm_id }}</p>
+    {% if not abierta %}
+    <p>No hay una emergencia abierta. Un coordinador debe abrirla antes de enviar puntos.</p>
+    {% else %}
+    <p>Emergencia abierta: {{ abierta.nombre }}.</p>
+    <form method="post" action="/coordinacion/temporales/nuevo" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Tipo
+        <select name="tipo" required>
+          {% for clave, nombre in tipos %}
+          <option value="{{ clave }}">{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Latitud <input id="lat" name="lat" inputmode="decimal" required></label>
+      <label>Longitud <input id="lon" name="lon" inputmode="decimal" required></label>
+      <p><button type="button" id="usar-ubicacion">Usar mi ubicación</button></p>
+      <p class="nota" id="ubicacion-aviso"></p>
+      <label>Fecha de observación <input name="fecha_observacion" required placeholder="2026-12-22T15:00:00Z"></label>
+      <label>Nota <textarea name="nota" maxlength="200"></textarea></label>
+      <label>Foto (opcional) <input type="file" name="foto" accept="image/jpeg"></label>
+      <label class="check"><input type="checkbox" name="autoriza_guardar" value="true"> Autorizo guardar la foto</label>
+      <button type="submit">Enviar punto</button>
+    </form>
+    <script src="/coordinacion/temporales.js"></script>
+    {% endif %}
+  </main>
+</body>
+</html>

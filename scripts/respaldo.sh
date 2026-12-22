@@ -34,7 +34,7 @@ fuente = sqlite3.connect(origen)
 copia = sqlite3.connect(destino)
 fuente.backup(copia)
 fuente.close()
-for tabla in ("fotos", "audios", "trazas", "auditoria"):
+for tabla in ("fotos", "audios", "trazas", "auditoria", "temporales", "emergencias"):
     copia.execute(f"DROP TABLE IF EXISTS {tabla}")
 copia.commit()
 # VACUUM drops leftover pages from tables that are not part of the backup.

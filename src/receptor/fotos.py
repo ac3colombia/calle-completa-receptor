@@ -274,13 +274,26 @@ def borrar_mis_datos(
     ahora = _ahora_utc()
     if config.supresion_modo == "procesado":
         fotos, audios, trazas = _marcar_solicitud_titular(conexion, identidad.osm_id, ahora)
+        from receptor.temporales import borrar_temporales_de_usuario
+
+        temporales = borrar_temporales_de_usuario(conexion, identidad.osm_id)
+        cache = getattr(request.app.state, "cache_geojson_temporales", None)
+        if cache is not None:
+            cache.invalidar()
         revocar_aceptaciones(conexion, identidad.osm_id)
         fecha = iso_utc(parse_utc(ahora) + timedelta(days=config.dias_supresion))
-        log.info("user_data_marked photos=%s audios=%s traces=%s", fotos, audios, trazas)
+        log.info(
+            "user_data_marked photos=%s audios=%s traces=%s temporaries=%s",
+            fotos,
+            audios,
+            trazas,
+            temporales,
+        )
         return {
             "fotos_marcadas": fotos,
             "audios_marcados": audios,
             "trazas_marcadas": trazas,
+            "temporales_borrados": temporales,
             "aceptaciones_revocadas": True,
             "fecha_borrado": fecha,
             "modo": "procesado",
@@ -288,12 +301,25 @@ def borrar_mis_datos(
     borradas = borrar_fotos_de_usuario(conexion, identidad.osm_id)
     audios_borrados = borrar_audios_de_usuario(conexion, identidad.osm_id)
     trazas_borradas = borrar_trazas_de_usuario(conexion, identidad.osm_id)
+    from receptor.temporales import borrar_temporales_de_usuario
+
+    temporales = borrar_temporales_de_usuario(conexion, identidad.osm_id)
+    cache = getattr(request.app.state, "cache_geojson_temporales", None)
+    if cache is not None:
+        cache.invalidar()
     revocar_aceptaciones(conexion, identidad.osm_id)
-    log.info("user_data_deleted photos=%s audios=%s traces=%s", borradas, audios_borrados, trazas_borradas)
+    log.info(
+        "user_data_deleted photos=%s audios=%s traces=%s temporaries=%s",
+        borradas,
+        audios_borrados,
+        trazas_borradas,
+        temporales,
+    )
     return {
         "fotos_borradas": borradas,
         "audios_borrados": audios_borrados,
         "trazas_borradas": trazas_borradas,
+        "temporales_borrados": temporales,
         "aceptaciones_revocadas": True,
         "fecha_borrado": ahora,
         "modo": "inmediata",

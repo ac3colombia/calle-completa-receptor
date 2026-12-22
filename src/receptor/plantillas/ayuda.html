@@ -43,6 +43,9 @@
         <li><a href="#mapillary">Mapillary</a></li>
         <li><a href="#reporte">Reporte del mapatón</a></li>
         <li><a href="#estadisticas">Estadísticas personales</a></li>
+        {% if temporales_habilitado %}
+        <li><a href="#temporales">Puntos temporales de emergencia</a></li>
+        {% endif %}
       </ol>
     </nav>
 
@@ -97,6 +100,15 @@
     <h2 id="reporte">Reporte del mapatón</h2>
     <p>El enlace «Reporte del mapatón» abre <a href="/coordinacion/reporte">/coordinacion/reporte</a>. Usa la misma sesión de coordinación. Ahí se elige un período de fechas, de hasta 31 días, y se ven los conteos de fotos, audios, trazas y usuarios OSM.</p>
     <p>El reporte muestra un mapa de fondo de OpenStreetMap, con las trazas, las fotos y los audios de ese período. Las capas se pueden encender y apagar. El área mapeada es aproximada: es el rectángulo que cubre esos envíos, no una medición del terreno. También resume los changesets públicos de Calle Completa. Abrir una foto o un audio desde el mapa no cambia el estado pendiente o procesado.</p>
+
+    {% if temporales_habilitado %}
+    <h2 id="temporales">Puntos temporales de emergencia</h2>
+    <p>Cuando AC3 abre una emergencia, un coordinador de la lista entra en <a href="/coordinacion/temporales">/coordinacion/temporales</a>. Esa pantalla no queda abierta por <code>COORDINACION_ABIERTA</code>. Ahí se abre la emergencia con un nombre y una clave, se revisan los puntos y se cierra escribiendo la misma clave.</p>
+    <p>Un punto pendiente no aparece en el mapa público. Publicar exige confirmar que la nota no menciona personas ni datos de contacto. Si hay foto, hay que responder si el difuminado quedó bien. Un refugio temporal exige además confirmar que no es un albergue de protección ni un lugar cuya ubicación deba reservarse.</p>
+    <p>«Sigue ahí» renueva la vigencia. «Retirar» saca el punto del mapa al momento. Si el difuminado no quedó bien, la foto se borra y el punto puede seguir sin foto. Antes de publicar se puede corregir la nota. Un punto vencido se muestra como vencido.</p>
+    <p>El formulario <a href="/coordinacion/temporales/nuevo">/coordinacion/temporales/nuevo</a> permite enviar un punto desde el teléfono, con tipo, latitud, longitud, el botón «Usar mi ubicación», nota y foto opcionales.</p>
+    <p>Al cerrar, el GeoJSON público queda vacío. Antes del borrado se puede descargar un archivo con los mismos campos públicos. Pasado el plazo, se borran los puntos, las fotos y la emergencia.</p>
+    {% endif %}
 
     <h2 id="estadisticas">Estadísticas personales</h2>
     <p>El enlace «Mis estadísticas» abre <a href="/estadisticas">/estadisticas</a>. Si usted ya entró a coordinación, ve su propio resumen de Calle Completa. Cualquier persona con cuenta de OpenStreetMap puede entrar en esa página, aunque no sea coordinadora. El reporte del mapatón sigue siendo solo para coordinación. Los conteos usan las mismas marcas de changeset que el reporte. La aplicación puede pedir el mismo resumen en <code>/statistics/?user_id=</code>.</p>

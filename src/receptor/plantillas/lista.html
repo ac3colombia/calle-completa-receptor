@@ -15,6 +15,9 @@
     <nav aria-label="Principal">
       <a href="/coordinacion/reporte">Reporte del mapatón</a>
       <a href="/estadisticas">Mis estadísticas</a>
+      {% if temporales_habilitado %}
+      <a href="/coordinacion/temporales">Puntos temporales</a>
+      {% endif %}
       <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
     </nav>
   </header>

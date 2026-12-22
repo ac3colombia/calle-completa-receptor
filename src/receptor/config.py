@@ -62,6 +62,12 @@ def _lista_textos(nombre: str) -> tuple[str, ...]:
 
 
 _CLAVE_TIPO = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+# Approved by Andrés. Keys stay lowercase and have no spaces.
+TEMPORALES_TIPOS_POR_DEFECTO = (
+    "escombros:Escombros,refugio_temporal:Refugio temporal,punto_acopio:Punto de acopio,"
+    "pmu:PMU,punto_agua:Punto de agua,salud_temporal:Atención de salud temporal,"
+    "cierre_via:Cierre de vía"
+)
 
 
 def parsear_tipos_temporales(bruto: str) -> tuple[tuple[str, str], ...]:
@@ -257,7 +263,11 @@ def cargar_config() -> Config:
             "DIAS_TRAS_PROCESADO, RETENCION_MAXIMA_DIAS y DIAS_SUPRESION deben ser mayores que cero."
         )
     temporales_habilitado = _verdadero("TEMPORALES_HABILITADO", False)
-    temporales_tipos = parsear_tipos_temporales(_texto("TEMPORALES_TIPOS"))
+    bruto_tipos = os.environ.get("TEMPORALES_TIPOS")
+    if bruto_tipos is None:
+        temporales_tipos = parsear_tipos_temporales(TEMPORALES_TIPOS_POR_DEFECTO)
+    else:
+        temporales_tipos = parsear_tipos_temporales(bruto_tipos)
     temporales_quien_envia = _texto("TEMPORALES_QUIEN_ENVIA", "coordinadores") or "coordinadores"
     aproximados = _lista_textos("TEMPORALES_TIPOS_POSICION_APROXIMADA")
     if not _texto("TEMPORALES_TIPOS_POSICION_APROXIMADA"):

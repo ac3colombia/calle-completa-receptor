@@ -168,6 +168,62 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
                     pass
                 inconsistencias += 1
 
+    temporales_cierre = 0
+    temporales_retirados = 0
+    temporales_tope = 0
+    emergencias_borradas = 0
+    tablas = {fila[0] for fila in conexion.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "temporales" in tablas and "emergencias" in tablas:
+        from datetime import timedelta
+
+        from receptor.procesado import parse_utc
+
+        corte_cierre = ahora - timedelta(days=config.temporales_dias_tras_cierre)
+        corte_retirado = ahora - timedelta(days=config.dias_tras_procesado)
+        corte_tope = ahora - timedelta(days=config.retencion_maxima_dias)
+        for emergencia in conexion.execute("SELECT * FROM emergencias").fetchall():
+            if not emergencia["cerrada_en"]:
+                continue
+            if parse_utc(emergencia["cerrada_en"]) >= corte_cierre:
+                continue
+            for fila in conexion.execute(
+                "SELECT * FROM temporales WHERE emergencia_id = ?",
+                (int(emergencia["id"]),),
+            ).fetchall():
+                borrar_archivo(fila["foto_ruta"])
+                conexion.execute("DELETE FROM temporales WHERE id = ?", (fila["id"],))
+                temporales_cierre += 1
+            conexion.execute("DELETE FROM emergencias WHERE id = ?", (int(emergencia["id"]),))
+            emergencias_borradas += 1
+        conexion.commit()
+        for fila in conexion.execute("SELECT * FROM temporales").fetchall():
+            borrar = False
+            if fila["estado"] == "retirado":
+                marca = fila["verificado_en"] or fila["guardado_en"]
+                if parse_utc(marca) < corte_retirado:
+                    borrar = True
+                    temporales_retirados += 1
+            if not borrar and parse_utc(fila["guardado_en"]) < corte_tope:
+                borrar = True
+                temporales_tope += 1
+            if borrar:
+                borrar_archivo(fila["foto_ruta"])
+                conexion.execute("DELETE FROM temporales WHERE id = ?", (fila["id"],))
+        conexion.commit()
+        conocidas_tmp = set()
+        for fila in conexion.execute("SELECT foto_ruta FROM temporales").fetchall():
+            if fila["foto_ruta"]:
+                conocidas_tmp.add(os.path.abspath(fila["foto_ruta"]))
+        if os.path.isdir(config.ruta_temporales):
+            for nombre in os.listdir(config.ruta_temporales):
+                ruta = os.path.abspath(os.path.join(config.ruta_temporales, nombre))
+                if os.path.isfile(ruta) and ruta not in conocidas_tmp:
+                    try:
+                        os.remove(ruta)
+                    except OSError:
+                        pass
+                    inconsistencias += 1
+
     resumen = {
         "fotos_procesadas_borradas": fotos_procesadas,
         "fotos_pendientes_borradas": fotos_pendientes,
@@ -182,9 +238,13 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
         "fotos_borradas_por_antiguedad": fotos_pendientes + fotos_procesadas,
         "audios_borrados_por_antiguedad": audios_pendientes + audios_procesados,
         "trazas_borradas_por_antiguedad": trazas_pendientes + trazas_procesadas,
+        "temporales_cierre_borrados": temporales_cierre,
+        "temporales_retirados_borrados": temporales_retirados,
+        "temporales_tope_borrados": temporales_tope,
+        "emergencias_borradas": emergencias_borradas,
     }
     log.info(
-        "retention processed_photos=%s pending_photos=%s processed_audios=%s pending_audios=%s processed_traces=%s pending_traces=%s requests=%s orphans=%s inconsistencies=%s",
+        "retention processed_photos=%s pending_photos=%s processed_audios=%s pending_audios=%s processed_traces=%s pending_traces=%s requests=%s orphans=%s inconsistencies=%s temporaries_closed=%s temporaries_withdrawn=%s temporaries_cap=%s emergencies=%s",
         fotos_procesadas,
         fotos_pendientes,
         audios_procesados,
@@ -194,6 +254,10 @@ def ejecutar(config=None, ahora: datetime | None = None) -> dict:
         solicitudes,
         huerfanos,
         inconsistencias,
+        temporales_cierre,
+        temporales_retirados,
+        temporales_tope,
+        emergencias_borradas,
     )
     conexion.close()
     return resumen

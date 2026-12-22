@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puntos temporales</title>
+  <link rel="icon" href="/marca/AC3_favicon_32px.png">
+  <link rel="stylesheet" href="/marca.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="logo" href="/">
+      <img src="/marca/AC3_logo-horizontal_color.svg" alt="AC3" width="140" height="49">
+    </a>
+    <nav aria-label="Principal">
+      <a href="/coordinacion">Coordinación</a>
+      <a href="/coordinacion/temporales/nuevo">Nuevo punto</a>
+      <a class="ayuda-enlace" href="/coordinacion/ayuda">Ayuda de coordinación</a>
+    </nav>
+  </header>
+  <main class="pagina ancha">
+    <h1>Puntos temporales de emergencia</h1>
+    <p>Id OSM: {{ osm_id }}</p>
+    <p class="nota">Estos puntos no se escriben en OpenStreetMap. Solo un coordinador de la lista puede abrir, revisar, publicar y cerrar. Nada sale al mapa público sin esa revisión.</p>
+
+    {% if puede_abrir %}
+    <section class="tarjeta">
+      <h2>Abrir una emergencia</h2>
+      <p>Solo puede haber una emergencia abierta a la vez.</p>
+      <form method="post" action="/coordinacion/temporales/abrir">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Nombre <input name="nombre" required maxlength="120"></label>
+        <label>Clave <input name="clave" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="sismo-2026"></label>
+        <p class="nota">La clave va en la dirección del mapa: minúsculas, dígitos y guiones.</p>
+        <button type="submit">Abrir emergencia</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if abierta %}
+    <section class="tarjeta">
+      <h2>Emergencia abierta: {{ abierta.nombre }}</h2>
+      <p>Clave: {{ abierta.clave }}</p>
+      <p>Mapa público: <code>/temporales/{{ abierta.clave }}.geojson</code></p>
+      <p><a class="boton" href="/coordinacion/temporales/nuevo">Enviar un punto desde el teléfono</a></p>
+      <form method="post" action="/coordinacion/temporales/cerrar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Para cerrar, escriba la clave <input name="clave" required></label>
+        <button type="submit">Cerrar emergencia</button>
+      </form>
+    </section>
+    {% elif emergencia %}
+    <section class="tarjeta">
+      <h2>Emergencia cerrada: {{ emergencia.nombre }}</h2>
+      <p>Clave: {{ emergencia.clave }}. El mapa público queda vacío.</p>
+      {% if fecha_borrado %}
+      <p>Los puntos y las fotos de esta emergencia se borran el {{ fecha_borrado }}.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if emergencia %}
+    <form method="post" action="/coordinacion/temporales/archivo">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">Descargar archivo GeoJSON</button>
+    </form>
+    {% endif %}
+
+    <form class="filtros" method="get" action="/coordinacion/temporales">
+      <label>Estado
+        <select name="estado">
+          <option value="" {% if not filtro_estado %}selected{% endif %}>todos</option>
+          <option value="pendiente" {% if filtro_estado == "pendiente" %}selected{% endif %}>pendiente</option>
+          <option value="publicado" {% if filtro_estado == "publicado" %}selected{% endif %}>publicado</option>
+          <option value="retirado" {% if filtro_estado == "retirado" %}selected{% endif %}>retirado</option>
+          <option value="vencido" {% if filtro_estado == "vencido" %}selected{% endif %}>vencido</option>
+        </select>
+      </label>
+      <label>Tipo
+        <select name="tipo">
+          <option value="" {% if not filtro_tipo %}selected{% endif %}>todos</option>
+          {% for clave, nombre in tipos %}
+          <option value="{{ clave }}" {% if filtro_tipo == clave %}selected{% endif %}>{{ nombre }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Filtrar</button>
+    </form>
+
+    {% if puntos %}
+      {% for punto in puntos %}
+      <section class="tarjeta">
+        <h2>{{ punto.nombre_tipo }} · {{ punto.estado }}</h2>
+        <p>Id público: {{ punto.id_publico }}</p>
+        <p>Id OSM de quien envió: {{ punto.osm_id }}</p>
+        <p>Posición: {{ punto.lat }}, {{ punto.lon }}</p>
+        {% if punto.caduca %}
+        <p>Vigente hasta: {{ punto.caduca }}</p>
+        {% endif %}
+        {% if punto.aviso_retencion %}
+        <p class="aviso">A este punto le quedan menos de 15 días antes del tope de retención ({{ punto.dias_restantes }} días).</p>
+        {% endif %}
+        {% if punto.tiene_foto %}
+        <p><img class="foto" src="/coordinacion/temporales/{{ punto.id }}/imagen" alt="Foto difuminada del punto"></p>
+        <form method="post" action="/coordinacion/temporales/{{ punto.id }}/difuminado">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset>
+            <legend>¿El difuminado quedó bien?</legend>
+            <label class="check"><input type="radio" name="difuminado_ok" value="si" required> Sí</label>
+            <label class="check"><input type="radio" name="difuminado_ok" value="no" required> No</label>
+          </fieldset>
+          <button type="submit">Guardar respuesta de difuminado</button>
+        </form>
+        {% endif %}
+        {% if punto.estado == "pendiente" %}
+        <form method="post" action="/coordinacion/temporales/{{ punto.id }}/nota">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Nota <textarea name="nota" maxlength="200">{{ punto.nota }}</textarea></label>
+          <button type="submit">Corregir nota</button>
+        </form>
+        <form method="post" action="/coordinacion/temporales/{{ punto.id }}/publicar">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="check"><input type="checkbox" name="nota_sin_personas" value="si" required> La nota no menciona personas ni datos de contacto</label>
+          {% if punto.tiene_foto %}
+          <fieldset>
+            <legend>¿El difuminado quedó bien?</legend>
+            <label class="check"><input type="radio" name="difuminado_ok" value="si" required> Sí</label>
+            <label class="check"><input type="radio" name="difuminado_ok" value="no" required> No</label>
+          </fieldset>
+          {% endif %}
+          {% if punto.tipo == "refugio_temporal" %}
+          <label class="check"><input type="checkbox" name="no_es_albergue" value="si" required> No es un albergue de protección ni un lugar cuya ubicación deba reservarse</label>
+          {% endif %}
+          <button type="submit">Publicar</button>
+        </form>
+        {% endif %}
+        {% if punto.estado in ["publicado", "vencido"] %}
+        <form method="post" action="/coordinacion/temporales/{{ punto.id }}/verificar">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Sigue ahí</button>
+        </form>
+        {% endif %}
+        {% if punto.estado != "retirado" %}
+        <form method="post" action="/coordinacion/temporales/{{ punto.id }}/retirar">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="secundario" type="submit">Retirar</button>
+        </form>
+        {% endif %}
+      </section>
+      {% endfor %}
+    {% else %}
+      <p>No hay puntos con ese filtro.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

@@ -29,6 +29,11 @@
     <p>Hoy el servidor no recibe notas de voz.</p>
     {% endif %}
 
+    {% if temporales_habilitado %}
+    <h2>Puntos temporales de emergencia</h2>
+    <p>Si AC3 abre una emergencia, este servidor puede recibir puntos que duran días o semanas: escombros, un refugio temporal, un punto de acopio, un PMU, un punto de agua, atención de salud temporal o un cierre de vía. No se escriben en OpenStreetMap. Un coordinador los revisa. Solo los puntos publicados aparecen en un mapa público. El mapa no muestra quién los envió, ni la hora exacta, ni nombres, teléfonos o conteos de personas. La posición de un refugio temporal se publica de forma aproximada. Al cerrar la emergencia, el mapa queda vacío y, pasado el plazo, se borran los puntos y las fotos.</p>
+    {% endif %}
+
     <h2>Qué hace con las fotos</h2>
     <p>Antes de guardar, difumina caras y placas. Borra el original. Quita los metadatos del archivo. El difuminado es automático y puede fallar. Las personas coordinadoras revisan las fotos y borran las que no deban conservarse.</p>
     <p>AC3 puede enviar a un repositorio externo, como Mapillary, Panoramax o Wikimedia Commons, las fotos que hayan pasado una revisión básica de AC3. Si la subida a Mapillary está configurada en el servidor, las fotos que un coordinador ya revisó pueden enviarse en lote a la cuenta de Mapillary de AC3. Este servidor no envía fotos a Panoramax ni a Wikimedia Commons.</p>

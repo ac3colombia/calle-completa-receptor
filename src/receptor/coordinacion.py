@@ -283,7 +283,14 @@ def pagina_ayuda(request: Request):
         request.app.state.config, sesion["osm_id"]
     ):
         osm_id = int(sesion["osm_id"])
-    return _pagina(request, "ayuda.html", {"osm_id": osm_id})
+    return _pagina(
+        request,
+        "ayuda.html",
+        {
+            "osm_id": osm_id,
+            "temporales_habilitado": request.app.state.config.temporales_habilitado,
+        },
+    )
 
 
 @router.get("/coordinacion")
@@ -362,6 +369,7 @@ def pagina_coordinacion(request: Request):
             "csrf": sesion["csrf"],
             "mapillary_activa": config.mapillary_activa,
             "mapillary": lote,
+            "temporales_habilitado": config.temporales_habilitado,
         },
     )
 

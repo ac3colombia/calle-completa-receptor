@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from receptor.aceptaciones import router as aceptaciones_router
 from receptor.errores import manejar_http, manejar_inesperado, manejar_validacion
 from receptor.audios import router as audios_router
-from receptor.config import Config, cargar_config
+from receptor.config import Config, cargar_config, validar_temporales
 from receptor.coordinacion import router as coordinacion_router
 from receptor.db import espacio_usado_bytes, inicializar
 from receptor.fotos import router as fotos_router
@@ -24,6 +24,8 @@ from receptor.estadisticas import CSP_ESTADISTICAS
 from receptor.estadisticas import router as estadisticas_router
 from receptor.reporte import CSP_REPORTE
 from receptor.reporte import router as reporte_router
+from receptor.temporales import CacheGeoJSON
+from receptor.temporales import router as temporales_router
 from receptor.trazas import router as trazas_router
 from receptor.versiones_bloqueadas import router as versiones_bloqueadas_router
 
@@ -39,6 +41,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "El servicio no arranca: una lista vacía ya no abre la API a cualquier "
             "usuario de OpenStreetMap. Indique los ids permitidos o ponga MODO_ABIERTO=true."
         )
+    validar_temporales(config)
     app = FastAPI(title="calle-completa-receptor", docs_url=None, redoc_url=None)
     app.state.config = config
     app.state.db = inicializar(config)
@@ -50,6 +53,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.db_lock = asyncio.Lock()
     # Tests inject a fake uploader. Production builds the HTTP client on demand.
     app.state.subidor_mapillary = None
+    app.state.cache_geojson_temporales = CacheGeoJSON()
 
     @app.get("/salud")
     def salud() -> dict:
@@ -68,6 +72,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(reporte_router)
     app.include_router(estadisticas_router)
     app.include_router(coordinacion_router)
+    app.include_router(temporales_router)
     app.add_exception_handler(StarletteHTTPException, manejar_http)
     app.add_exception_handler(RequestValidationError, manejar_validacion)
     app.add_exception_handler(Exception, manejar_inesperado)
@@ -99,7 +104,50 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return respuesta
 
     @app.middleware("http")
+    async def temporales_apagado(request, call_next):
+        ruta = request.url.path
+        if not request.app.state.config.temporales_habilitado and (
+            ruta == "/v1/temporales"
+            or ruta.startswith("/temporales/")
+            or ruta.startswith("/coordinacion/temporales")
+        ):
+            from fastapi.responses import JSONResponse
+
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        return await call_next(request)
+
+    @app.middleware("http")
     async def serializar_sqlite(request, call_next):
+        ruta = request.url.path
+        if (
+            request.method in {"GET", "OPTIONS"}
+            and ruta.startswith("/temporales/")
+            and ruta.endswith(".geojson")
+            and request.app.state.config.temporales_habilitado
+        ):
+            clave = ruta[len("/temporales/") : -len(".geojson")]
+            cached = request.app.state.cache_geojson_temporales.obtener(clave)
+            if cached is not None and request.method == "GET":
+                # A cached map read does not wait behind an upload on the SQLite lock.
+                from fastapi.responses import JSONResponse, Response
+
+                from receptor.limites import comprobar_limite_ip
+
+                try:
+                    comprobar_limite_ip(request)
+                except Exception as exc:
+                    estado = getattr(exc, "status_code", 429)
+                    detalle = getattr(exc, "detail", "Demasiadas peticiones desde esta dirección. Espere un minuto.")
+                    return JSONResponse({"detail": detalle}, status_code=estado)
+                return Response(
+                    content=cached,
+                    media_type="application/geo+json",
+                    headers={
+                        "Access-Control-Allow-Origin": "*",
+                        "Cache-Control": "public, max-age=60",
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
         # One writer at a time on the shared SQLite connection.
         async with request.app.state.db_lock:
             return await call_next(request)

@@ -84,6 +84,15 @@ El puerto publicado es `127.0.0.1:8000`. El servicio solo escucha en la máquina
 | `MAPILLARY_USUARIO` | Cuenta de Mapillary. Vacío por defecto. Con el token, enciende la subida. La cuenta prevista es `ac3colombia`. |
 | `MAPILLARY_TOKEN` | Token de acceso de usuario de Mapillary. Vacío por defecto. Solo en el entorno del servidor. Nunca se registra. Sin este valor y sin `MAPILLARY_USUARIO`, la subida permanece apagada. |
 | `MAPILLARY_ORGANIZACION` | Id opcional de organización. Vacío: la subida va a la cuenta de usuario. |
+| `TEMPORALES_HABILITADO` | Por defecto `false`. Con `false`, las rutas nuevas responden 404 y no aparecen en las páginas. |
+| `TEMPORALES_TIPOS` | Pares `clave:Nombre visible` separados por coma. Valor por defecto, aprobado: `escombros:Escombros,refugio_temporal:Refugio temporal,punto_acopio:Punto de acopio,pmu:PMU,punto_agua:Punto de agua,salud_temporal:Atención de salud temporal,cierre_via:Cierre de vía`. Claves en minúsculas, sin espacios. Vacía con el módulo encendido: el servicio no arranca. |
+| `TEMPORALES_QUIEN_ENVIA` | `coordinadores` (valor por defecto) o `permitidos`. `permitidos` son los ids de `USUARIOS_PERMITIDOS`. Nunca cualquier usuario: `permitidos` con `MODO_ABIERTO=true` no arranca. |
+| `TEMPORALES_DIAS_VIGENCIA` | Días que un punto sigue público después de la última verificación. Por defecto 14. |
+| `TEMPORALES_DIAS_TRAS_CIERRE` | Días entre el cierre de la emergencia y el borrado de sus puntos y fotos. Por defecto 30. |
+| `TEMPORALES_TIPOS_POSICION_APROXIMADA` | Tipos cuya posición pública se redondea a 3 decimales. Por defecto `refugio_temporal`. |
+| `TEMPORALES_PUBLICAR_FOTOS` | Por defecto `false`. Con `false` no existe la foto pública y el GeoJSON no lleva `foto`. |
+| `MAX_TEMPORALES_DIA` | Tope de puntos por usuario y por día. Por defecto 200. |
+| `MAX_TEMPORALES_PUBLICOS` | Tope de puntos en el GeoJSON de una emergencia. Por defecto 2000. Se muestran los verificados más recientemente. |
 
 ## API
 
@@ -104,13 +113,17 @@ Las rutas `/v1/*` piden `Authorization: Bearer <token OSM>`, salvo `GET /v1/esta
 - `GET /statistics/?user_id=<id OSM>` es la ruta que ya llama la aplicación. También responde `GET /statistics?user_id=<id OSM>`. Es pública, no pide token y acepta el User-Agent de Calle Completa (`CalleCompleta` más la versión). No exige el User-Agent de StreetComplete. El JSON trae los mismos campos que lee el cliente actual: `questTypes`, `countries`, `countryRanks`, `rank`, `currentWeekRank`, `currentWeekQuestTypes`, `currentWeekCountries`, `currentWeekCountryRanks`, `daysActive`, `activeDatesRange`, `activeDates`, `lastUpdate` e `isAnalyzing`.
 - `GET /v1/estadisticas?user_id=<id OSM>` es pública. Devuelve el resumen de mapeo de esa persona, con campos propios además de algunos alias. No pide token. Parámetros opcionales: `desde` y `hasta` en `AAAA-MM-DD`, o `dias` (1 a 3650). No mezcle `dias` con las fechas. Sin filtro, el rango es todo el historial descargado.
 - `GET /v1/estadisticas/mia` pide `Authorization: Bearer <token OSM>` y devuelve el mismo resumen para quien llama.
-- `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios, transcripciones y trazas al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
+- `POST /v1/temporales` recibe un punto temporal en `multipart/form-data` cuando `TEMPORALES_HABILITADO` es verdadero. Identifica con el token OSM, igual que `/v1/fotos`, y aplica `TEMPORALES_QUIEN_ENVIA`. Sin emergencia abierta responde 409. El tipo debe estar en `TEMPORALES_TIPOS`. Con foto exige aceptación vigente y `autoriza_guardar`, pasa por cuarentena, quita metadatos y difumina igual que las fotos. Si el difuminado falla, no guarda ni la foto ni el punto. El punto queda `pendiente`. Responde 201 con `id_publico` y `estado`.
+- `GET /temporales/{clave}.geojson` es público. Devuelve los puntos publicados y vigentes de una emergencia abierta. Una emergencia cerrada responde un FeatureCollection vacío con `cerrada: true`. Clave desconocida o módulo apagado: 404.
+- `DELETE /v1/mis-datos` aplica `SUPRESION_MODO`, revoca las aceptaciones y responde con la fecha exacta de borrado. En `inmediata` borra fotos, audios, transcripciones y trazas al momento. En `procesado` marca todo lo de esa persona con motivo `solicitud_titular` y lo borra después de `DIAS_SUPRESION`. En ambos modos borra al momento los puntos temporales y las fotos de esa persona. En ambos modos de fotos, audios y trazas, desde ese momento esos ítems no aparecen en la lista, la vista, el ZIP ni ninguna exportación, y no se pueden deshacer. Las filas de aceptación se conservan, revocadas.
 
 Campos de la subida de foto: `archivo`, `lat`, `lon`, `fecha`, `tipo_pregunta`, `tipo_objeto`, `id_objeto`, `respuesta`, `autoriza_guardar`, y `direccion_camara` opcional.
 
 Campos de la subida de audio: `archivo`, `lat`, `lon`, `fecha`, `autoriza_guardar`, y `tipo_objeto` e `id_objeto` opcionales (juntos si se envían).
 
 Campos de la subida de traza: `archivo` y `autoriza_guardar`. `fecha` es opcional; si falta, se toma la del primer punto con hora o la fecha de guardado.
+
+Campos de la subida de punto temporal: `tipo`, `lat`, `lon`, `fecha_observacion`, `nota` opcional, `foto` opcional y `autoriza_guardar` si hay foto.
 
 Campos de `GET /statistics/?user_id=`: los del cliente de estadísticas de Calle Completa. `questTypes` y `currentWeekQuestTypes` suman `changes_count` por `CalleCompleta:quest_type`. `countries` y `currentWeekCountries` suman `changes_count` por país, a partir del centro del rectángulo del changeset. `daysActive` cuenta días con al menos un changeset. `activeDates` son las fechas de los últimos 100 días y `activeDatesRange` es 100. `lastUpdate` es la hora UTC de la última actualización, en ISO-8601 con desplazamiento. `isAnalyzing` es `false` cuando hay un resumen. `rank` y `currentWeekRank` valen `-1`, y `countryRanks` y `currentWeekCountryRanks` van vacíos: este servicio no calcula ranking.
 
@@ -145,6 +158,33 @@ La subida es un lote, no una foto suelta. El horario por defecto es el domingo s
 El cargador oficial de línea de comandos de Mapillary no se usa en este servidor: guarda el token en un archivo de configuración y aplica recortes propios que no dejan un resultado por foto. El servidor usa la API de subida documentada: arma un ZIP de cada secuencia, lo envía a `https://rupload.facebook.com/mapillary_public_uploads` y cierra con `POST https://graph.mapillary.com/finish_upload`. La copia que se sube lleva GPS y hora de captura. El JPEG guardado sigue sin EXIF de posición. El correo de contacto de la cuenta es `contacto@ac3.org.co`. Ese dato no es una variable del servidor.
 
 El registro de la aplicación OAuth en OSM sigue POR_DECIDIR. Este servicio no crea esa aplicación.
+
+## Emergencias y puntos temporales
+
+AC3 abre la emergencia y AC3 la cierra. Este módulo no escribe en OpenStreetMap, no crea notas y no propone etiquetas. Los tipos salen solo de `TEMPORALES_TIPOS`. Los edificios destruidos se mapean en OSM fuera de este servidor y no se reciben aquí.
+
+Para abrir: un id de `COORDINADORES` entra a `/coordinacion` y abre `/coordinacion/temporales`. `COORDINACION_ABIERTA=true` no da acceso a estas páginas. El formulario pide nombre y clave. Solo puede haber una emergencia abierta. La clave queda en la URL pública.
+
+Los puntos llegan por `POST /v1/temporales` o por `/coordinacion/temporales/nuevo`, usable desde el teléfono. El coordinador filtra por estado y tipo, corrige la nota antes de publicar, publica con las casillas de revisión, pulsa «Sigue ahí» o «Retirar». Un punto vencido se muestra como vencido.
+
+Para cerrar: en la misma página se escribe la clave. Desde entonces no se aceptan envíos, el GeoJSON público queda vacío y la página muestra la fecha de borrado. Antes de ese borrado se puede descargar un archivo GeoJSON con los mismos campos públicos.
+
+### Conectar uMap
+
+1. En uMap, crear un mapa y añadir una capa.
+2. En esa capa, elegir datos remotos.
+3. Pegar la URL `https://<servidor>/temporales/<clave>.geojson`.
+4. Formato: GeoJSON.
+5. Plantilla de ventana emergente:
+
+```
+{nombre_tipo}
+{nota}
+Verificado: {verificado}
+Vigente hasta: {caduca}
+```
+
+Sin verificar en una instancia real de uMap, y por tanto no comprobado aquí: el intervalo de actualización de la capa remota, el tamaño máximo que uMap acepta, y si hace falta activar su opción de proxy.
 
 ## Difuminado
 
@@ -184,6 +224,8 @@ Los archivos se descargan en la construcción de la imagen o con `scripts/descar
 El servicio `retencion` borra cada día los ítems procesados vencidos, lo pendiente más viejo que `RETENCION_MAXIMA_DIAS` y las solicitudes vencidas. Borra el archivo, la fila y, en los audios, el texto. Las trazas usan las mismas ventanas que las fotos y los audios. Si falta el archivo, borra la fila y sigue. También borra cuarentena huérfana de más de 1 hora y reconcilia disco y base. El log solo lleva conteos, sin ids de usuario.
 
 Lo que nadie procesa se borra a los `RETENCION_MAXIMA_DIAS` días, hoy 180. Un ítem procesado se borra a los `DIAS_TRAS_PROCESADO` días de la marca, hoy 30. Una solicitud del titular en modo `procesado` se borra a los `DIAS_SUPRESION` días.
+
+La misma pasada borra los puntos y las fotos de una emergencia cerrada a los `TEMPORALES_DIAS_TRAS_CIERRE` días y después la fila de la emergencia. Borra los puntos retirados a los `DIAS_TRAS_PROCESADO` días. Ningún punto temporal vive más de `RETENCION_MAXIMA_DIAS` desde `guardado_en`, aunque la emergencia siga abierta. El log solo lleva conteos.
 
 ## Respaldo y restauración
 

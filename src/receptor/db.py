@@ -97,6 +97,42 @@ CREATE INDEX IF NOT EXISTS idx_audios_guardado ON audios (guardado_en);
 CREATE INDEX IF NOT EXISTS idx_trazas_usuario ON trazas (osm_id, guardado_en);
 CREATE INDEX IF NOT EXISTS idx_trazas_guardado ON trazas (guardado_en);
 
+CREATE TABLE IF NOT EXISTS emergencias (
+    id INTEGER PRIMARY KEY,
+    clave TEXT NOT NULL UNIQUE,
+    nombre TEXT NOT NULL,
+    abierta_en TEXT NOT NULL,
+    abierta_por INTEGER NOT NULL,
+    cerrada_en TEXT,
+    cerrada_por INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS temporales (
+    id INTEGER PRIMARY KEY,
+    id_publico TEXT NOT NULL UNIQUE,
+    emergencia_id INTEGER NOT NULL,
+    osm_id INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    fecha_observacion TEXT NOT NULL,
+    nota TEXT,
+    foto_ruta TEXT,
+    regiones_difuminadas INTEGER,
+    difuminado_ok INTEGER,
+    estado TEXT NOT NULL,
+    verificado_en TEXT,
+    verificado_por INTEGER,
+    caduca_en TEXT,
+    guardado_en TEXT NOT NULL,
+    FOREIGN KEY (emergencia_id) REFERENCES emergencias(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_temporales_emergencia ON temporales (emergencia_id, estado);
+CREATE INDEX IF NOT EXISTS idx_temporales_usuario ON temporales (osm_id, guardado_en);
+CREATE INDEX IF NOT EXISTS idx_temporales_publico ON temporales (id_publico);
+CREATE INDEX IF NOT EXISTS idx_emergencias_abierta ON emergencias (cerrada_en);
+
 CREATE TABLE IF NOT EXISTS resumen_changesets (
     fecha_desde TEXT NOT NULL,
     fecha_hasta TEXT NOT NULL,
@@ -121,6 +157,7 @@ def preparar_directorios(config: Config) -> None:
     os.makedirs(config.ruta_fotos, exist_ok=True)
     os.makedirs(config.ruta_audios, exist_ok=True)
     os.makedirs(config.ruta_trazas, exist_ok=True)
+    os.makedirs(config.ruta_temporales, exist_ok=True)
 
 
 def conectar(config: Config) -> sqlite3.Connection:
@@ -156,6 +193,44 @@ def migrar(conexion: sqlite3.Connection) -> None:
         _agregar_columna(conexion, tabla, "motivo_procesado", "TEXT")
     _agregar_columna(conexion, "fotos", "difuminado_ok", "INTEGER")
     _agregar_columna(conexion, "fotos", "publicada_en", "TEXT")
+    # New emergency tables. Existing photo, audio, and trace rows stay untouched.
+    conexion.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS emergencias (
+            id INTEGER PRIMARY KEY,
+            clave TEXT NOT NULL UNIQUE,
+            nombre TEXT NOT NULL,
+            abierta_en TEXT NOT NULL,
+            abierta_por INTEGER NOT NULL,
+            cerrada_en TEXT,
+            cerrada_por INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS temporales (
+            id INTEGER PRIMARY KEY,
+            id_publico TEXT NOT NULL UNIQUE,
+            emergencia_id INTEGER NOT NULL,
+            osm_id INTEGER NOT NULL,
+            tipo TEXT NOT NULL,
+            lat REAL NOT NULL,
+            lon REAL NOT NULL,
+            fecha_observacion TEXT NOT NULL,
+            nota TEXT,
+            foto_ruta TEXT,
+            regiones_difuminadas INTEGER,
+            difuminado_ok INTEGER,
+            estado TEXT NOT NULL,
+            verificado_en TEXT,
+            verificado_por INTEGER,
+            caduca_en TEXT,
+            guardado_en TEXT NOT NULL,
+            FOREIGN KEY (emergencia_id) REFERENCES emergencias(id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_temporales_emergencia ON temporales (emergencia_id, estado);
+        CREATE INDEX IF NOT EXISTS idx_temporales_usuario ON temporales (osm_id, guardado_en);
+        CREATE INDEX IF NOT EXISTS idx_temporales_publico ON temporales (id_publico);
+        CREATE INDEX IF NOT EXISTS idx_emergencias_abierta ON emergencias (cerrada_en);
+        """
+    )
     conexion.commit()
 
 
@@ -182,7 +257,7 @@ def espacio_usado_bytes(config: Config) -> int:
     total = 0
     if os.path.isfile(config.ruta_sqlite):
         total += os.path.getsize(config.ruta_sqlite)
-    for raiz in (config.ruta_fotos, config.ruta_audios, config.ruta_trazas):
+    for raiz in (config.ruta_fotos, config.ruta_audios, config.ruta_trazas, config.ruta_temporales):
         if not os.path.isdir(raiz):
             continue
         for dirpath, _dirnames, filenames in os.walk(raiz):

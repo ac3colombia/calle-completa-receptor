@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 
 from receptor.auditoria import registrar
-from receptor.coordinacion import exigir_csrf, sesion_actual
+from receptor.coordinacion import autorizado_para_coordinar, exigir_csrf, sesion_actual
 from receptor.difuminar import ErrorDifuminado, difuminar
 from receptor.fotos import (
     JPEG_MAGIA,
@@ -98,13 +98,24 @@ def exigir_modulo(request: Request) -> None:
         raise HTTPException(status_code=404, detail="No se encontró esa página.")
 
 
+def puede_gestionar_temporales(config, osm_id: int) -> bool:
+    """Empty COORDINADORES: any account that may open a coordination session.
+
+    A non-empty list keeps the previous rule: only those ids, and
+    COORDINACION_ABIERTA does not grant this permission.
+    """
+    if not config.coordinadores:
+        return autorizado_para_coordinar(config, osm_id)
+    return osm_id in config.coordinadores
+
+
 def exigir_coordinador_temporales(request: Request) -> dict:
-    """Only ids in COORDINADORES. COORDINACION_ABIERTA does not grant this."""
+    """Allow temporales management for the current coordination session."""
     exigir_modulo(request)
     sesion = sesion_actual(request)
     if sesion is None:
         raise HTTPException(status_code=401, detail="Debe entrar como coordinador.")
-    if int(sesion["osm_id"]) not in request.app.state.config.coordinadores:
+    if not puede_gestionar_temporales(request.app.state.config, int(sesion["osm_id"])):
         raise HTTPException(
             status_code=403,
             detail="Esta cuenta no puede gestionar los puntos temporales de emergencia.",

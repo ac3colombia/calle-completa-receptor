@@ -181,6 +181,55 @@ def test_abrir_cerrar_solo_coordinadores(entorno):
         assert segunda.status_code == 409
 
 
+def test_lista_vacia_sesion_coordinacion_gestiona_temporales(entorno):
+    with _cliente(
+        entorno,
+        coordinadores=frozenset(),
+        coordinacion_abierta=True,
+    ) as cliente:
+        login = _entrar(cliente, "codigo-ajeno")
+        assert login.status_code == 302
+        pagina = cliente.get("/coordinacion/temporales")
+        assert pagina.status_code == 200, pagina.text
+        csrf = _csrf(cliente)
+        abrir = cliente.post(
+            "/coordinacion/temporales/abrir",
+            data={"csrf": csrf, "nombre": "Sismo lista vacia", "clave": "sismo-lista-vacia"},
+            follow_redirects=False,
+        )
+        assert abrir.status_code == 303, abrir.text
+        geo = cliente.get("/temporales/sismo-lista-vacia.geojson")
+        assert geo.status_code == 200, geo.text
+        assert geo.json()["features"] == []
+        archivo = cliente.post(
+            "/coordinacion/temporales/archivo",
+            data={"csrf": csrf},
+            follow_redirects=False,
+        )
+        assert archivo.status_code == 200, archivo.text
+        cierre = cliente.post(
+            "/coordinacion/temporales/cerrar",
+            data={"csrf": csrf, "clave": "sismo-lista-vacia"},
+            follow_redirects=False,
+        )
+        assert cierre.status_code == 303, cierre.text
+
+
+def test_lista_con_ids_sigue_403_fuera_de_lista(entorno):
+    with _cliente(entorno, coordinacion_abierta=True) as cliente:
+        login = _entrar(cliente, "codigo-ajeno")
+        assert login.status_code == 302
+        assert cliente.get("/coordinacion").status_code == 200
+        assert cliente.get("/coordinacion/temporales").status_code == 403
+        abrir = cliente.post(
+            "/coordinacion/temporales/abrir",
+            data={"nombre": "Sismo", "clave": "sismo-prueba"},
+            follow_redirects=False,
+        )
+        assert abrir.status_code == 403
+        assert cliente.get("/temporales/sismo-prueba.geojson").status_code == 404
+
+
 def test_envio_sin_emergencia_409(entorno):
     with _cliente(entorno) as cliente:
         _entrar(cliente)
